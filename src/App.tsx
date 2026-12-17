@@ -109,6 +109,15 @@ export function App() {
     if (SUBJECT_LIST.some((x) => x.id === subject)) localStorage.setItem("adjuvo.subject", subject);
   }, [subject]);
 
+  // Mobile Leiste ist waagerecht scrollbar: aktives Fach in den sichtbaren Bereich holen, damit der Name nicht angeschnitten ist
+  useEffect(() => {
+    const box = document.querySelector<HTMLElement>(".subjects");
+    const on = box?.querySelector<HTMLElement>(".subject.active");
+    if (!box || !on || box.scrollWidth <= box.clientWidth) return;
+    const x = box.scrollLeft + on.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    box.scrollTo({ left: x - (box.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [subject, enabled]);
+
   if (subject === "m" && parts[1]) return <Mobile token={parts[1]} />;
 
   const inSettings = subject === "settings";

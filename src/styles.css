@@ -230,14 +230,21 @@ input:focus { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transpare
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; }
   .side {
-    position: fixed; inset: auto 0 0 0; height: auto; z-index: 10; flex-direction: row; align-items: center;
-    padding: 0.5rem 0.7rem calc(0.5rem + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--border); gap: 0.4rem;
+    position: fixed; inset: auto 0 0 0; height: auto; z-index: 10; flex-direction: row; align-items: stretch;
+    padding: 0.35rem 0.4rem calc(0.35rem + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--border); gap: 0.15rem;
     box-shadow: 0 -8px 24px -16px rgba(120, 90, 40, 0.4);
   }
-  .wordmark, .small-link .label, .subnav { display: none; }
-  .brand { padding: 0; }
-  .subjects { flex-direction: row; flex: 1; }
-  .small-link { margin-top: 0; }
+  .brand, .wordmark, .small-link .label, .subnav { display: none; }
+  /* Tab-Leiste: Icon mit kleinem Namen darunter, Fächer gleich breit. Bei vielen Fächern scrollt nur dieser Teil, die drei Icons rechts bleiben fest. */
+  .subjects { flex-direction: row; flex: 1; min-width: 0; gap: 0.1rem; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .subjects::-webkit-scrollbar { display: none; }
+  .subject-group { flex: 1 0 64px; min-width: 0; }
+  .subject { flex: 1; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 0.3rem 0.15rem; border-radius: 12px; font-size: 0.68rem; line-height: 1.1; text-align: center; }
+  .subject .label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .subject .badge { width: 32px; height: 32px; }
+  .subject.small-link .label { display: none; }
+  .small-link { flex: 0 0 auto; margin-top: 0; align-self: center; justify-content: center; padding: 0.3rem 0.25rem; }
+  .small-link.first { margin-top: 0; margin-left: 0.2rem; padding-left: 0.45rem; border-left: 1px solid var(--border); border-radius: 0 12px 12px 0; }
   .main { padding: 1.2rem 1rem 6rem; }
   .vocab-row { grid-template-columns: 1fr 1fr auto; }
   .vocab-row .ex { grid-column: 1 / 3; grid-row: 2; }

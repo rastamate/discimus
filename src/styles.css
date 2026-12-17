@@ -227,24 +227,48 @@ input:focus { outline: 3px solid color-mix(in srgb, var(--accent) 35%, transpare
 .mobile .sent { margin-top: 1.6rem; font-weight: 800; color: var(--good); }
 
 /* Mobil: Sidebar wird zur unteren Leiste */
+.mobilebar, .sheet-backdrop { display: none; }
 @media (max-width: 760px) {
   .shell { grid-template-columns: 1fr; }
-  .side {
-    position: fixed; inset: auto 0 0 0; height: auto; z-index: 10; flex-direction: row; align-items: stretch;
-    padding: 0.35rem 0.4rem calc(0.35rem + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid var(--border); gap: 0.15rem;
+  .side { display: none; }
+  .mobilebar {
+    position: fixed; inset: auto 0 0 0; z-index: 10; display: flex; align-items: stretch; gap: 0.1rem;
+    padding: 0.35rem 0.4rem calc(0.35rem + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--border);
     box-shadow: 0 -8px 24px -16px rgba(120, 90, 40, 0.4);
   }
-  .brand, .wordmark, .small-link .label, .subnav { display: none; }
-  /* Tab-Leiste: Icon mit kleinem Namen darunter, Fächer gleich breit. Bei vielen Fächern scrollt nur dieser Teil, die drei Icons rechts bleiben fest. */
-  .subjects { flex-direction: row; flex: 1; min-width: 0; gap: 0.1rem; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-  .subjects::-webkit-scrollbar { display: none; }
-  .subject-group { flex: 1 0 64px; min-width: 0; }
-  .subject { flex: 1; flex-direction: column; justify-content: center; gap: 0.2rem; padding: 0.3rem 0.15rem; border-radius: 12px; font-size: 0.68rem; line-height: 1.1; text-align: center; }
-  .subject .label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .subject .badge { width: 32px; height: 32px; }
-  .subject.small-link .label { display: none; }
-  .small-link { flex: 0 0 auto; margin-top: 0; align-self: center; justify-content: center; padding: 0.3rem 0.25rem; }
-  .small-link.first { margin-top: 0; margin-left: 0.2rem; padding-left: 0.45rem; border-left: 1px solid var(--border); border-radius: 0 12px 12px 0; }
+  /* Tab: Icon mit kleinem Namen darunter */
+  .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; padding: 0.3rem 0.15rem; border: 0; border-radius: 12px; background: none; font: inherit; font-size: 0.68rem; font-weight: 700; line-height: 1.1; color: var(--muted); text-decoration: none; cursor: pointer; }
+  .tab.active { background: var(--accent-soft); color: var(--text); }
+  .tab.active .badge { background: var(--c); color: #fff; }
+  .tab-label { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab .badge { width: 32px; height: 32px; }
+  .tab.logo { flex: 0 0 44px; }
+  .tab.icon { flex: 0 0 44px; }
+  .tab.menu { flex: 0 0 56px; }
+  .tab.menu.open { background: var(--panel2); color: var(--text); }
+  .tab.menu .badge svg { transition: transform 0.2s; }
+  .tab.menu.open .badge svg { transform: rotate(180deg); }
+  .tab-sep { flex: 0 0 1px; align-self: stretch; margin: 0.3rem 0.1rem; background: var(--border); }
+
+  /* Fächer-Blatt: fährt von unten über die Leiste */
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 150; background: rgba(45, 42, 54, 0.45); animation: sheet-fade 0.15s ease-out; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 78vh; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-radius: 22px 22px 0 0; padding: 0.9rem 1rem calc(1rem + env(safe-area-inset-bottom)); box-shadow: 0 -20px 50px -20px rgba(0, 0, 0, 0.45); animation: sheet-up 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.05); }
+  .sheet::before { content: ""; display: block; width: 42px; height: 4px; border-radius: 3px; background: var(--border); margin: -0.3rem auto 0.7rem; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; font-size: 1.1rem; }
+  .sheet-actions { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; }
+  .sheet-actions a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.4rem; padding: 0.65rem 0.5rem; border-radius: 14px; border: 2px solid var(--border); background: #fff; color: var(--text); font-weight: 800; text-decoration: none; }
+  .sheet-actions a.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-dark); }
+  .sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+  .sheet-subject { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.7rem 0.3rem; border-radius: 16px; border: 2px solid var(--border); background: #fff; color: var(--text); font-size: 0.78rem; font-weight: 700; line-height: 1.15; text-align: center; text-decoration: none; word-break: break-word; hyphens: auto; }
+  .sheet-subject .badge { width: 44px; height: 44px; border-radius: 14px; background: var(--c); color: #fff; display: grid; place-items: center; }
+  .sheet-subject.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 3px 0 var(--accent); }
+}
+@media (max-width: 360px) { .sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-backdrop { animation: none; } .tab.menu .badge svg { transition: none; } }
+
+@media (max-width: 760px) {
   .main { padding: 1.2rem 1rem 6rem; }
   .vocab-row { grid-template-columns: 1fr 1fr auto; }
   .vocab-row .ex { grid-column: 1 / 3; grid-row: 2; }

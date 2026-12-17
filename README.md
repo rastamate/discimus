@@ -30,8 +30,8 @@ Discimus ist eine Untermarke von [Adjuvo](https://adjuvo.ch).
   Wiederholungen nach Leitner-System dazu.
 - **Mehrere Profile ohne Login:** XP, Streak und Lernfortschritt pro Kind. „Wer lernt heute?“ erscheint einmal pro Tag und Gerät,
   damit niemand auf dem Profil einer anderen Person weiterlernt.
-- **Serie und Fortschritt:** Ein Lerntag zählt ab 20 XP (alle Fächer zusammen). Serien-Boni bei 3, 7, 10, 14, 21 und 30 Tagen in Folge
-  (einmalig pro Serie) mit Sterne-Animation. Das Fortschritts-Dashboard zeigt Gesamt-XP, Meilensteine, den Verlauf der letzten
+- **Serie und Fortschritt:** Ein Lerntag zählt ab 50 XP (alle Fächer zusammen). Serien-Boni bei 3, 7, 10, 14, 21, 30, 50 und 100 Tagen in Folge
+  (150 bis 12'000 XP, einmalig pro Serie) mit Sterne-Animation. Das Fortschritts-Dashboard zeigt Gesamt-XP, Meilensteine, den Verlauf der letzten
   30 Tage, eine 12-Wochen-Übersicht und die XP je Fach. Das Wochenende ist standardmässig Lernpause (Samstag und Sonntag unterbrechen die Serie nicht), in den Einstellungen abschaltbar.
 - **Wochenziel und Eltern-PIN:** Eltern setzen pro Kind ein Wochenziel in XP und sehen den Verlauf der letzten Wochen. Eine
   optionale PIN schützt Fächerwahl, Einstellungen, Löschen und den Eltern-Bereich. Kinder dürfen weiterhin lernen, neue Einheiten

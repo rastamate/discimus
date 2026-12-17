@@ -2,9 +2,9 @@ import { db, addXp, dayStr, getSetting } from "./db";
 import type { StreakEvent, Stats } from "../shared/types";
 
 /** Ein Lerntag zählt, wenn an diesem Tag mindestens so viele XP verdient wurden (über alle Fächer). */
-export const STREAK_MIN_XP = 20;
+export const STREAK_MIN_XP = 50;
 /** Serien-Boni: einmalig pro Serie bei Erreichen der Tage. */
-export const MILESTONES: [days: number, bonus: number][] = [[3, 20], [7, 50], [10, 80], [14, 120], [21, 200], [30, 400]];
+export const MILESTONES: [days: number, bonus: number][] = [[3, 150], [7, 400], [10, 700], [14, 1200], [21, 2000], [30, 3500], [50, 6000], [100, 12000]];
 /** Bonus-XP werden unter diesem „Fach“ gebucht, zählen nicht zum Lerntag und nicht zu den Fächern. */
 const BONUS = "_bonus";
 

@@ -37,7 +37,7 @@ export function Progress() {
   // Heatmap: Wochen als Spalten, Montag oben
   const lead = (dayOf(s.history[0].day).getDay() + 6) % 7;
   const heat = [...Array(lead).fill(null), ...s.history];
-  const level = (xp: number) => (xp <= 0 ? 0 : xp < k.minXp ? 1 : xp < 60 ? 2 : xp < 120 ? 3 : 4);
+  const level = (xp: number) => (xp <= 0 ? 0 : xp < k.minXp ? 1 : xp < 150 ? 2 : xp < 300 ? 3 : 4);
   const maxSubject = Math.max(1, ...s.subjects.map((x) => x.xp));
 
   return (

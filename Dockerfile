@@ -1,4 +1,4 @@
-FROM node:22-slim AS builder
+FROM node:25-slim AS builder
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 COPY package.json package-lock.json ./
@@ -24,7 +24,7 @@ RUN mkdir -p /opt/kokoro/onnx && cd /opt/kokoro \
     done \
  && curl -fsSL -o onnx/model_quantized.onnx "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model_quantized.onnx"
 
-FROM node:22-slim
+FROM node:25-slim
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 RUN apt-get update && apt-get install -y --no-install-recommends dumb-init tzdata && rm -rf /var/lib/apt/lists/*

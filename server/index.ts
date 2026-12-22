@@ -30,6 +30,7 @@ function enabledSubjects(): string[] {
 }
 const bookSettings = () => Object.fromEntries(SUBJECT_LIST.map((s) => [s.id, getSetting(`book_${s.id}`) ?? s.defaultBook]));
 const INTERVALS = [0, 1, 2, 4, 8, 16];
+const FLASH_MAX_BOX = 2; // Karteikarten (Selbsteinschätzung) heben höchstens bis hier; darüber braucht es eine echte Abfrage
 const MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const app = Fastify({ logger: true, bodyLimit: 5 * 1024 * 1024 });
@@ -418,20 +419,30 @@ app.get("/api/subjects/:subject/cards", async (req) => {
 
 app.post("/api/cards/:id/review", async (req, reply) => {
   const id = Number((req.params as { id: string }).id);
-  const { correct } = req.body as { correct?: boolean };
+  const { correct, mode } = req.body as { correct?: boolean; mode?: string };
   const c = db.prepare(`SELECT id, subject FROM cards WHERE id = ?`).get(id) as { id: number; subject: string } | undefined;
   if (!c) return reply.code(404).send({ error: "Nicht gefunden" });
   const uid = userOf(req);
-  const cur = db.prepare(`SELECT box FROM card_progress WHERE user_id = ? AND card_id = ?`).get(uid, id) as { box: number } | undefined;
-  const box = correct ? Math.min((cur?.box ?? 0) + 1, INTERVALS.length - 1) : 0;
+  // Karteikarten sind Selbsteinschätzung: wenig XP, kein Aufstieg über Box 2. Ohne Modus gilt das Strengere.
+  const selfRated = !mode || mode === "flash";
+  const today = dayStr();
+  const cur = db.prepare(`SELECT box, due, xp_day AS xpDay FROM card_progress WHERE user_id = ? AND card_id = ?`).get(uid, id) as
+    | { box: number; due: string | null; xpDay: string | null }
+    | undefined;
+  // Volle XP nur, wenn die Karte laut Lernplan fällig ist (oder neu) und heute noch keine volle XP gab
+  const fullXp = (!cur || (cur.due ?? today) <= today) && cur?.xpDay !== today;
+  const curBox = cur?.box ?? 0;
+  const box = !correct ? 0 : selfRated ? Math.max(curBox, Math.min(curBox + 1, FLASH_MAX_BOX)) : Math.min(curBox + 1, INTERVALS.length - 1);
   const due = addDays(INTERVALS[box]);
+  const xp = selfRated ? (fullXp ? (correct ? 2 : 1) : 0) : fullXp ? (correct ? 10 : 2) : correct ? 1 : 0;
+  // Jede Karte gibt pro Tag nur einmal volle XP (sonst: endlos „falsch“ klicken oder „falsch, dann richtig“)
+  const xpDay = fullXp ? today : (cur?.xpDay ?? null);
   db.prepare(
-    `INSERT INTO card_progress (user_id, card_id, box, due, correct, wrong) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id, card_id) DO UPDATE SET box = excluded.box, due = excluded.due,
+    `INSERT INTO card_progress (user_id, card_id, box, due, correct, wrong, xp_day) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, card_id) DO UPDATE SET box = excluded.box, due = excluded.due, xp_day = excluded.xp_day,
        correct = correct + excluded.correct, wrong = wrong + excluded.wrong`,
-  ).run(uid, id, box, due, correct ? 1 : 0, correct ? 0 : 1);
-  const xp = correct ? 10 : 2;
-  const ev = earn(uid, c.subject, xp);
+  ).run(uid, id, box, due, correct ? 1 : 0, correct ? 0 : 1, xpDay);
+  const ev = xp > 0 ? earn(uid, c.subject, xp) : null;
   return { box, due, xp, streak: ev };
 });
 
@@ -444,7 +455,7 @@ app.post("/api/subjects/:subject/sessions", async (req) => {
   const isMemory = xpCap > 0;
   const memoryXp = isMemory ? Math.min(xpCap, Math.max(0, Math.round(Number(b.xp) || 0))) : 0;
   let ev = isMemory ? earn(uid, subject, memoryXp) : null;
-  const bonus = !isMemory && b.total >= 5 && b.correct / b.total >= 0.8 ? 20 : 0;
+  const bonus = !isMemory && b.mode !== "flash" && b.total >= 5 && b.correct / b.total >= 0.8 ? 20 : 0;
   if (bonus) ev = earn(uid, subject, bonus) ?? ev;
   db.prepare(`INSERT INTO sessions (user_id, subject, unit_id, mode, total, correct, xp) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
     uid,

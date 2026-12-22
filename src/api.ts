@@ -164,7 +164,7 @@ export const api = {
     return req<{ count: number }>(`/api/pair/${t}/photos`, { method: "POST", body: fd });
   },
   pairClose: (t: string) => req<{ ok: true }>(`/api/pair/${t}`, { method: "DELETE" }).catch(() => {}),
-  review: (id: number, correct: boolean) => req<{ xp: number }>(`/api/cards/${id}/review`, json({ correct })),
+  review: (id: number, correct: boolean, mode: string) => req<{ xp: number }>(`/api/cards/${id}/review`, json({ correct, mode })),
   session: (s: string, b: { mode: string; unitId?: number | null; total: number; correct: number; xp: number }) =>
     req<{ bonus: number }>(`/api/subjects/${s}/sessions`, json(b)),
 };

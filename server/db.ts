@@ -115,6 +115,7 @@ for (const col of [
   `ALTER TABLE units ADD COLUMN due_date TEXT`,
   `ALTER TABLE units ADD COLUMN start_date TEXT`,
   `ALTER TABLE users ADD COLUMN is_parent INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE card_progress ADD COLUMN xp_day TEXT`, // Tag, an dem die Karte zuletzt volle XP gab
 ]) {
   try {
     db.exec(col);

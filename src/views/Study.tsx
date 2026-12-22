@@ -270,7 +270,7 @@ export function Session({ subject, cfg, mode, unitId, questions, back }: { subje
   function answer(ok: boolean, given?: string) {
     setResult({ ok, given });
     const r = q.ref!;
-    (r.kind === "grammar" ? api.grammarReview(r.id, ok) : api.review(r.id, ok)).then((x) => setScore((s) => ({ correct: s.correct + (ok ? 1 : 0), xp: s.xp + x.xp }))).catch(() => {});
+    (r.kind === "grammar" ? api.grammarReview(r.id, ok) : api.review(r.id, ok, mode)).then((x) => setScore((s) => ({ correct: s.correct + (ok ? 1 : 0), xp: s.xp + x.xp }))).catch(() => {});
   }
 
   function next() {
@@ -390,6 +390,11 @@ export function Session({ subject, cfg, mode, unitId, questions, back }: { subje
               </div>
             )}
             {result && <button className="btn primary wide" onClick={next} autoFocus>Weiter</button>}
+            {i === 0 && !result && (
+              <p className="muted small" style={{ textAlign: "center" }}>
+                Karteikarten sind zum Üben – XP gibt’s vor allem bei Multiple Choice, Tippen und Diktat.
+              </p>
+            )}
           </>
         )}
 

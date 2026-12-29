@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { earn, statsFor, streakNow, resetProgress } from "./progress";
 import { db, streak, dayStr, addDays, setSetting, getSetting, defaultUserId, userExists } from "./db";
 import { analyzeImages, normalizeDraft } from "./analyze";
+import { MAX_PAGES } from "../shared/limits";
 import { queueGrammar, resumeGrammar } from "./grammar";
 import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
 import { weekendPause } from "./progress";
@@ -35,7 +36,7 @@ const MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 const app = Fastify({ logger: true, bodyLimit: 5 * 1024 * 1024 });
 
-await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 8 } });
+await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: MAX_PAGES } });
 
 const analysesToday = () =>
   (db.prepare(`SELECT COUNT(*) AS n FROM analyses WHERE day = ?`).get(dayStr()) as { n: number }).n;
@@ -193,6 +194,7 @@ app.post("/api/subjects/:subject/analyze", async (req, reply) => {
     images.push({ mime: part.mimetype, data: await part.toBuffer() });
   }
   if (!images.length) return reply.code(400).send({ error: "Keine Bilder erhalten." });
+  if (images.length > MAX_PAGES) return reply.code(413).send({ error: `Höchstens ${MAX_PAGES} Seiten pro Durchgang.` });
 
   db.prepare(`INSERT INTO analyses (day) VALUES (?)`).run(dayStr());
   try {
@@ -539,8 +541,8 @@ app.get("/api/tts", async (req, reply) => {
 // ---- Handy-Kopplung per QR-Code: einmaliger Token, Fotos nur im Speicher ----
 type Pairing = { subject: string; expires: number; photos: { id: number; mime: string; data: Buffer }[]; seq: number };
 const pairings = new Map<string, Pairing>();
-const PAIR_TTL = 10 * 60_000;
-const PAIR_MAX_PHOTOS = 8;
+const PAIR_TTL = 20 * 60_000; // verlängert sich mit jedem Foto
+const PAIR_MAX_PHOTOS = MAX_PAGES;
 setInterval(() => {
   for (const [t, p] of pairings) if (p.expires < Date.now()) pairings.delete(t);
 }, 60_000).unref();
@@ -582,6 +584,7 @@ app.post("/api/pair/:token/photos", async (req, reply) => {
     if (!MIMES.has(part.mimetype)) return reply.code(415).send({ error: `Dateityp nicht unterstützt: ${part.mimetype}` });
     if (p.photos.length >= PAIR_MAX_PHOTOS) return reply.code(409).send({ error: `Maximal ${PAIR_MAX_PHOTOS} Fotos pro Einheit.` });
     p.photos.push({ id: ++p.seq, mime: part.mimetype, data: await part.toBuffer() });
+    p.expires = Date.now() + PAIR_TTL;
   }
   return { count: p.photos.length };
 });

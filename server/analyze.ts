@@ -1,5 +1,6 @@
 import type { Draft } from "../shared/types";
 import { subjectOrDefault, type SubjectConfig } from "../shared/subjects";
+import { analyzeParts } from "../shared/limits";
 import { getSetting } from "./db";
 import { complete } from "./llm";
 
@@ -92,10 +93,50 @@ export async function chatJson(system: string, user: string, maxTokens = 8000): 
   return parseJson(text);
 }
 
-export async function analyzeImages(images: { mime: string; data: Buffer }[], subject = "english"): Promise<Draft> {
+type Image = { mime: string; data: Buffer };
+
+/** Viele Seiten: in Paketen parallel analysieren und zusammenführen (ohne Doppelte). Wenige: ein Aufruf. */
+export async function analyzeImages(images: Image[], subject = "english"): Promise<Draft> {
+  const parts = analyzeParts(images.length);
+  if (parts === 1) return analyzeBatch(images, subject);
+  const size = Math.ceil(images.length / parts);
+  const chunks = Array.from({ length: parts }, (_, i) => images.slice(i * size, (i + 1) * size)).filter((c) => c.length);
+  const settled = await Promise.allSettled(chunks.map((c, i) => analyzeBatch(c, subject, { part: i + 1, of: chunks.length })));
+  const ok = settled.filter((r): r is PromiseFulfilledResult<Draft> => r.status === "fulfilled").map((r) => r.value);
+  if (!ok.length) throw (settled[0] as PromiseRejectedResult).reason;
+  if (ok.length < settled.length) {
+    const failed = settled.map((r, i) => (r.status === "rejected" ? i : -1)).filter((i) => i >= 0);
+    const pages = failed.map((i) => `${i * size + 1}–${Math.min(images.length, (i + 1) * size)}`).join(", ");
+    throw new Error(`Seiten ${pages} konnten nicht gelesen werden. Bitte nochmal versuchen.`);
+  }
+  return mergeDrafts(ok);
+}
+
+const key = (s: string) => s.toLowerCase().replace(/^to\s+/, "").replace(/\s+/g, " ").trim();
+function mergeDrafts(drafts: Draft[]): Draft {
+  const uniq = <T>(items: T[], k: (x: T) => string) => {
+    const seen = new Set<string>();
+    return items.filter((x) => {
+      const id = key(k(x));
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  };
+  return {
+    title: drafts.find((d) => d.title !== "Neue Lerneinheit")?.title ?? drafts[0].title,
+    vocab: uniq(drafts.flatMap((d) => d.vocab), (v) => v.en),
+    grammar: uniq(drafts.flatMap((d) => d.grammar), (g) => g.rule),
+    texts: uniq(drafts.flatMap((d) => d.texts), (t) => t.text.slice(0, 200)),
+    exercises: uniq(drafts.flatMap((d) => d.exercises), (e) => e.prompt),
+  };
+}
+
+async function analyzeBatch(images: Image[], subject: string, part?: { part: number; of: number }): Promise<Draft> {
   const cfg = subjectOrDefault(subject);
+  const where = part ? ` (Teil ${part.part} von ${part.of} eines Kapitels; die übrigen Seiten werden separat analysiert)` : "";
   const content: unknown[] = [
-    { type: "text", text: `Analysiere diese ${images.length} Buchseite(n) und erstelle den Lernstoff.` },
+    { type: "text", text: `Analysiere diese ${images.length} Buchseite(n)${where} und erstelle den Lernstoff.` },
     ...images.map((img) => ({
       type: "image_url",
       image_url: { url: `data:${img.mime};base64,${img.data.toString("base64")}`, detail: "high" },

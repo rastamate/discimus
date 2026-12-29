@@ -5,6 +5,8 @@ import { api, shrinkImage } from "../api";
 import { go } from "../App";
 import type { Draft } from "../../shared/types";
 import { subjectOrDefault } from "../../shared/subjects";
+import { MAX_PAGES, analyzeParts } from "../../shared/limits";
+import { ScanCamera, canScan } from "../ScanCamera";
 
 type Shot = { id: number; file: Blob; url: string };
 type Pair = { token: string; url: string; svg: string; expires: number };
@@ -33,6 +35,7 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   const tokenRef = useRef<string | null>(null);
+  const [scanFrom, setScanFrom] = useState<number | null>(null);
   const seen = useRef(new Set<number>());
 
   useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), []); // eslint-disable-line
@@ -64,7 +67,7 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
           if (seen.current.has(id)) continue;
           seen.current.add(id);
           const blob = await api.pairPhoto(t, id);
-          setShots((s) => (s.length >= 8 ? s : [...s, { id: nextId.current++, file: blob, url: URL.createObjectURL(blob) }]));
+          setShots((s) => (s.length >= MAX_PAGES ? s : [...s, { id: nextId.current++, file: blob, url: URL.createObjectURL(blob) }]));
         }
       } catch {
         newPair(); // abgelaufen
@@ -80,7 +83,14 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
   function add(files: FileList | null) {
     if (!files) return;
     const added = Array.from(files).map((file) => ({ id: nextId.current++, file, url: URL.createObjectURL(file) }));
-    setShots((s) => [...s, ...added].slice(0, 8));
+    setShots((s) => [...s, ...added].slice(0, MAX_PAGES));
+  }
+
+  // Direkt scannen (ohne Handy-Kopplung): Seiten landen gleich in der Liste
+  async function addScan(file: Blob) {
+    // Die Kamera sperrt den Auslöser bei MAX_PAGES; hier nur zur Sicherheit begrenzt
+    const shot = { id: nextId.current++, file, url: URL.createObjectURL(file) };
+    setShots((s) => [...s, shot].slice(0, MAX_PAGES));
   }
 
   async function analyze() {
@@ -100,6 +110,7 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
   }
 
   if (!unitId) return null;
+  if (scanFrom !== null) return <ScanCamera max={MAX_PAGES} taken={scanFrom} onShot={addScan} onClose={() => setScanFrom(null)} />;
   if (draft && target) return <Review subject={subject} draft={draft} start={target} onBack={() => setDraft(null)} />;
 
   return (
@@ -109,7 +120,7 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
           <a className="back" href={`#/${subject}/unit/${unitId}`}><Ic name="back" size={16} /> Zur Einheit</a>
           <h1>Seiten hinzufügen</h1>
           <p className="muted">Zur Einheit „{target?.title ?? "…"}“. Neue {subjectOrDefault(subject).termsLabel}, {subjectOrDefault(subject).kind === "foreign" ? "Grammatik" : "Merkwissen"} und Texte werden ergänzt, Bestehendes und der Lernfortschritt bleiben erhalten.</p>
-          <p className="muted">Fotografiere eine oder mehrere Buchseiten, bis zu 8 pro Durchgang.</p>
+          <p className="muted">Scanne eine oder mehrere Buchseiten nacheinander, bis zu {MAX_PAGES} pro Durchgang.</p>
         </div>
       </header>
 
@@ -118,7 +129,7 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
           <div className="qr" dangerouslySetInnerHTML={{ __html: pair.svg }} />
           <div>
             <h3><Ic name="phone" size={18} /> Mit dem Handy hochladen</h3>
-            <p className="muted">Scanne den Code mit der Handykamera. Die Fotos erscheinen hier automatisch. Der Code ist 10 Minuten gültig.</p>
+            <p className="muted">Scanne den Code mit der Handykamera. Dort auf „Seiten scannen“ tippen: Die Kamera bleibt offen, jede Seite erscheint hier automatisch. Der Code gilt 20 Minuten ab dem letzten Foto.</p>
             <button className="btn small" onClick={newPair}>Neuer Code</button>
           </div>
         </div>
@@ -126,9 +137,15 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
 
       <div className="card">
         <div className="row gap">
-          <button className="btn primary" onClick={() => cam.current?.click()} disabled={busy}>
-            <Ic name="camera" size={18} /> Foto aufnehmen
-          </button>
+          {canScan() ? (
+            <button className="btn primary" onClick={() => setScanFrom(shots.length)} disabled={busy || shots.length >= MAX_PAGES}>
+              <Ic name="camera" size={18} /> Seiten scannen
+            </button>
+          ) : (
+            <button className="btn primary" onClick={() => cam.current?.click()} disabled={busy}>
+              <Ic name="camera" size={18} /> Foto aufnehmen
+            </button>
+          )}
           <button className="btn" onClick={() => gal.current?.click()} disabled={busy}>
             <Ic name="image" size={18} /> Aus Galerie wählen
           </button>
@@ -149,12 +166,16 @@ export function Upload({ subject, unitId }: { subject: string; unitId: number | 
           </div>
         )}
 
-        <p className="muted small">Tipp: Seite gerade, gut beleuchtet, ohne Schatten. Bis zu 8 Seiten pro Durchgang, weitere kannst du danach nochmal hinzufügen.</p>
+        <p className="muted small">Tipp: Seite gerade, gut beleuchtet, ohne Schatten. Bis zu {MAX_PAGES} Seiten pro Durchgang, weitere kannst du danach nochmal hinzufügen.</p>
 
         {err && <p className="error">{err}</p>}
 
         <button className="btn primary wide" onClick={analyze} disabled={busy || shots.length === 0}>
-          {busy ? "Analysiere … das dauert ca. 20–60 Sekunden" : `${shots.length || ""} ${shots.length === 1 ? "Seite" : "Seiten"} analysieren`.trim()}
+          {busy
+            ? analyzeParts(shots.length) > 1
+              ? `Analysiere ${shots.length} Seiten in ${analyzeParts(shots.length)} Teilen … ca. 30–90 Sekunden`
+              : "Analysiere … das dauert ca. 20–60 Sekunden"
+            : `${shots.length || ""} ${shots.length === 1 ? "Seite" : "Seiten"} analysieren`.trim()}
         </button>
         {busy && <div className="progress"><div /></div>}
       </div>

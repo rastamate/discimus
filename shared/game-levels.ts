@@ -21,7 +21,7 @@ export const POINTS_PER_MOVE_LEFT = 20;
 
 export const FRUITS = ["Kirsche", "Zitrone", "Traube", "Birne", "Heidelbeere", "Orange"] as const;
 
-const WORLD_NAMES = ["Hortus", "Silva", "Mare", "Mons", "Caelum", "Insula", "Vallis", "Stella"];
+const WORLD_NAMES = ["Hortus", "Silva", "Mare", "Mons", "Caelum", "Insula", "Vallis", "Stella", "Desertum", "Glacies", "Vulcanus", "Flumen", "Aurora"];
 const ROMAN = ["", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 export function worldName(world: number): string {
   const base = WORLD_NAMES[(world - 1) % WORLD_NAMES.length];
@@ -37,6 +37,11 @@ const WORLD_DESC: Record<string, string> = {
   Insula: "Die Insel",
   Vallis: "Das Tal",
   Stella: "Die Sterne",
+  Desertum: "Die Wüste",
+  Glacies: "Das Eis",
+  Vulcanus: "Der Vulkan",
+  Flumen: "Der Fluss",
+  Aurora: "Das Polarlicht",
 };
 export const worldDesc = (world: number) => WORLD_DESC[worldName(world).split(" ")[0]] ?? "";
 

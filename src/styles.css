@@ -955,3 +955,31 @@ a.pill:hover { border-color: var(--accent); }
 .who-lock { display: inline-flex; align-items: center; gap: 0.2rem; }
 .pin-pair { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .pin-pair input { flex: 1 1 160px; min-width: 0; font: inherit; padding: 0.5rem 0.8rem; border-radius: 12px; border: 2px solid var(--border); }
+
+/* Welt-Landschaften (SVG) hinter Levelkarte und Spielfeld */
+.fr-world, .fr-play { position: relative; overflow: hidden; isolation: isolate; }
+.fr-scene { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.fr-world::before, .fr-play::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.15) 100%); }
+.fr-play::before { background: linear-gradient(180deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.2) 30%, rgba(0, 0, 0, 0.35)); }
+.fr-world-head h2, .fr-world-stars { text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55); }
+.fr-world-stars { background: rgba(0, 0, 0, 0.28); padding: 0.15rem 0.6rem; border-radius: 99px; }
+
+/* Levelkarte: Landschaftsband über den Kacheln, Kacheln aus Milchglas */
+.fr-world-head { margin-bottom: clamp(56px, 9vw, 140px); }
+.fr-level { background: linear-gradient(180deg, hsl(var(--h) 75% 60% / 0.62), hsl(var(--h) 70% 38% / 0.74)); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  border: 2px solid rgba(255, 255, 255, 0.35); }
+.fr-level.done { background: linear-gradient(180deg, rgba(255, 226, 122, 0.92), rgba(245, 177, 0, 0.92)); }
+.fr-level.off { background: rgba(0, 0, 0, 0.28); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+
+/* Spielfeld auf dem Desktop: ganze Fläche, Anzeigen links, Brett so gross wie die Höhe erlaubt */
+@media (min-width: 1000px) {
+  .fr-play { max-width: none; min-height: calc(100vh - 7.5rem); padding: 1.3rem 1.8rem 1.6rem; display: grid; column-gap: 1.6rem; row-gap: 0.8rem;
+    grid-template-columns: minmax(230px, 310px) minmax(0, calc(100vh - 12.5rem)); grid-template-rows: auto 1fr; justify-content: center; align-items: start; }
+  .fr-top { grid-column: 1 / -1; margin-bottom: 0; }
+  .fr-hud { grid-column: 1; grid-row: 2; flex-direction: column; margin: 0; }
+  .fr-moves { min-height: 130px; }
+  .fr-moves b { font-size: 3rem; }
+  .fr-board-wrap { grid-column: 2; grid-row: 2; width: 100%; }
+}
+.fr-msg { background: rgba(0, 0, 0, 0.38); border-radius: 99px; padding: 0.3rem 0.9rem; width: fit-content; margin-left: auto; margin-right: auto; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }

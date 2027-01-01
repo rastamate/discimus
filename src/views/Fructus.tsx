@@ -4,6 +4,7 @@ import { Ic } from "../icons";
 import { Stars } from "../Celebration";
 import { Fruit } from "../game/Fruit";
 import { FructusPreview, GameUnlock } from "../game/FructusPill";
+import { WorldScene } from "../game/WorldScene";
 import {
   N, adjacent, comboClear, findMove, findRuns, gravity, newBoard, resolveStep, shuffle, stepPoints, swap,
   type Board, type Pos, type Special, type Step,
@@ -11,7 +12,7 @@ import {
 import { ATTEMPTS_PER_ROUND, BONUS_MOVES, FRUITS, POINTS_PER_MOVE_LEFT, goalText, levelById, rng, worldDesc, worldName, type Level } from "../../shared/game-levels";
 
 const fmt = (n: number) => n.toLocaleString("de-CH");
-const WORLD_HUE = [140, 95, 205, 30, 265, 175, 330, 50];
+const WORLD_HUE = [140, 95, 205, 30, 265, 175, 330, 235, 40, 200, 8, 220, 165];
 const hueOf = (world: number) => WORLD_HUE[(world - 1) % WORLD_HUE.length];
 const roundsText = (n: number) => `${n} ${n === 1 ? "Runde" : "Runden"}`;
 
@@ -125,6 +126,7 @@ function LevelMap({ state }: { state: GameState }) {
         const open = w.levels.some((l) => l.reached);
         return (
           <section key={w.world} className={"fr-world" + (open ? "" : " locked")} style={{ ["--h" as string]: hueOf(w.world) }}>
+            <WorldScene world={w.world} />
             <div className="fr-world-head">
               <h2>{w.name} <span>{worldDesc(w.world)}</span></h2>
               {open ? <span className="fr-world-stars"><Ic name="star" size={14} /> {w.levels.reduce((n, l) => n + l.stars, 0)} / {w.levels.length * 3}</span> : <span className="fr-world-stars"><Ic name="lock" size={14} /> nach {worldName(w.world - 1)}</span>}
@@ -357,6 +359,7 @@ function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number;
 
   return (
     <div className="fr-play" style={{ ["--h" as string]: hueOf(lv.world) }}>
+      <WorldScene world={lv.world} />
       <div className="fr-top">
         <a className="btn small-btn" href="#/fructus"><Ic name="back" size={16} /> Levelkarte</a>
         <span className="fr-where"><b>{worldName(lv.world)}</b> · Level {lv.index}</span>

@@ -18,7 +18,7 @@ export const fruitXp = (userId: number) => sum(`SELECT COALESCE(SUM(xp),0) AS n 
 export const gameEnabled = (userId: number) => getSetting(`game_off_${userId}`) !== "1";
 
 /** Elternprofile spielen im Vorschau-Modus: ohne Runden, alle Levels der ersten Welten offen, keine Frucht-XP. */
-export const PREVIEW_WORLDS = 3;
+export const PREVIEW_WORLDS = 13; // alle benannten Welten (Landschaften ansehen)
 export const isPreview = (userId: number) => !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(userId) as { is_parent: number } | undefined)?.is_parent;
 
 type Credit = { granted: number; rounds: number; active: number | null; attempts: number };

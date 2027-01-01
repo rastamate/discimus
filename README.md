@@ -10,8 +10,8 @@ Discimus ist eine Untermarke von [Adjuvo](https://adjuvo.ch).
 
 > **In English:** Discimus is a small, self-hosted learning app for homeschooling, built around the Swiss curriculum
 > (Lehrplan 21). Take a photo of a textbook page and get study units: flashcards, quizzes, matching, word games,
-> dictation with speech output and a maths trainer, motivated by streaks, XP and a weekly goal that parents set per
-> child. Free software (MIT). Photos are sent to the AI provider you configure for analysis and are not stored.
+> dictation with speech output and a maths trainer, motivated by streaks, XP, a weekly goal that parents set per
+> child and Fructus, a small fruit-swapping reward game: every few thousand XP unlock new game rounds. Free software (MIT). Photos are sent to the AI provider you configure for analysis and are not stored.
 > You host it yourself; there is no hosted service. The app and its exercises are in German.
 
 ## Was sie kann
@@ -20,7 +20,7 @@ Discimus ist eine Untermarke von [Adjuvo](https://adjuvo.ch).
   Begriffe, Merkwissen, Texte und Aufgaben. Vor dem Speichern kann man alles korrigieren.
 - **Fächer nach Lehrplan 21:** Alle Fachbereiche der Sekundarstufe I (Deutsch, Englisch, Französisch, Italienisch, Mathematik,
   Natur und Technik, RZG, WAH, ERG, Gestalten, Musik, Sport, Medien und Informatik, Berufliche Orientierung). Welche
-  sichtbar sind, wählt man in den Einstellungen.
+  sichtbar sind, wählt man im Reiter „Fächer“ (ändern mit Eltern-PIN).
 - **Lernmodi:** Karteikarten mit Umdrehen, Multiple Choice, **Zuordnen** (Begriffe auf die Erklärung ziehen), Tippen, Hören,
   Lückentext, **Buchstabensalat**, **Wörter-Raten**, Memory, Richtig/Falsch, Reihenfolge (in Geschichte als Zeitstrahl),
   **Einfärben** (Fälle und Wortarten im Satz), Übungen (aus dem Stoff erzeugt), ein **Diktat** mit gesprochenen Satzzeichen
@@ -29,16 +29,44 @@ Discimus ist eine Untermarke von [Adjuvo](https://adjuvo.ch).
 - **Planung:** Pro Einheit Start und Frist. Der Tagesplan verteilt neue Karten gleichmässig bis zur Frist und fügt
   Wiederholungen nach Leitner-System dazu.
 - **Mehrere Profile ohne Login:** XP, Streak und Lernfortschritt pro Kind. „Wer lernt heute?“ erscheint einmal pro Tag und Gerät,
-  damit niemand auf dem Profil einer anderen Person weiterlernt.
+  damit niemand auf dem Profil einer anderen Person weiterlernt. Ein Klick auf den eigenen Namen oben öffnet das Profilfenster:
+  Profil wechseln, Farbe, Stimmen, Tempo und eigene PIN. Im Eltern-Bereich öffnet sich dasselbe Fenster mit allen Einstellungen.
 - **Serie und Fortschritt:** Ein Lerntag zählt ab 50 XP (alle Fächer zusammen). Serien-Boni bei 3, 7, 10, 14, 21, 30, 50 und 100 Tagen in Folge
   (150 bis 12'000 XP, einmalig pro Serie) mit Sterne-Animation. Das Fortschritts-Dashboard zeigt Gesamt-XP, Meilensteine, den Verlauf der letzten
-  30 Tage, eine 12-Wochen-Übersicht und die XP je Fach. Das Wochenende ist standardmässig Lernpause (Samstag und Sonntag unterbrechen die Serie nicht), in den Einstellungen abschaltbar.
-- **Wochenziel und PINs:** Eltern setzen pro Kind ein Wochenziel in XP und sehen den Verlauf der letzten Wochen. Jedes Profil
-  kann eine eigene PIN haben, Elternprofile brauchen eine. Die PIN eines Elternteils öffnet den Eltern-Bereich, die Fächerwahl,
-  das Löschen und jedes Profil. Kinder dürfen weiterhin lernen, neue Einheiten anlegen sowie Stimme und Tempo einstellen.
+  30 Tage, eine 12-Wochen-Übersicht und die XP je Fach. Das Wochenende ist standardmässig Lernpause (Samstag und Sonntag unterbrechen die Serie nicht), im Eltern-Bereich abschaltbar.
+- **Wochenziel und PINs:** Eltern setzen pro Kind ein Wochenziel in XP (Vorgaben 3'000 bis 10'000, eigenes Ziel bis 30'000) und
+  sehen den Verlauf der letzten Wochen. Jedes Profil kann eine eigene PIN haben, Elternprofile brauchen eine. Die PIN eines
+  Elternteils öffnet den Eltern-Bereich, die Fächerwahl, das Löschen und jedes Profil. Kinder lernen, legen neue Einheiten an und
+  ändern im eigenen Profil Farbe, Stimmen, Tempo und PIN. Wochenziel und Spielstand sehen sie dort, ändern können sie beides nicht.
   Alle Eltern-PINs vergessen? `docker compose exec discimus node dist/reset-pins.js` entfernt sie; danach im Eltern-Bereich neu vergeben.
 - **Sprachausgabe lokal:** Englisch mit Kokoro, Deutsch, Französisch und Italienisch mit Piper. Läuft im Container,
   ohne dass Texte das Gerät verlassen.
+- **Fructus, das Belohnungsspiel:** Wer lernt, verdient Spielrunden (siehe unten).
+
+## Fructus – das Belohnungsspiel
+
+Wer lernt, verdient Spielzeit. Fructus ist ein eigenes kleines Früchte-Tauschspiel: Benachbarte Früchte tauschen,
+drei gleiche in einer Reihe verschwinden. Vier ergeben eine Pfeil-Frucht, die eine Reihe oder Spalte räumt, fünf eine
+Sternfrucht, die eine ganze Sorte abräumt. Jedes Level hat ein Ziel und eine begrenzte Zahl Züge. Gehen die Züge aus,
+gibt es einmal eine Bonus-Frage aus den eigenen Lernkarten: richtig beantwortet bringt sie drei Züge mehr.
+
+- **Spielrunden statt Dauerspiel:** Je erreichte Stufe (Standard 5'000 XP) gibt es 2 Runden. Eine Runde ist ein Level mit
+  bis zu 3 Versuchen. Es zählen dieselben XP wie oben in der Kopfleiste (Lernen und Serien-Boni), aber keine Frucht-XP.
+  Spielen erzeugt also keine neuen Runden.
+- **Einstellbar:** Die Stufengrösse wählen Eltern im Eltern-Bereich (3'000 bis 20'000 XP). Eine Änderung schenkt keine
+  Runden rückwirkend. Pro Profil lässt sich Fructus ausschalten, Eltern können Runden schenken.
+- **Frucht-XP:** 5, 10 oder 15 je nach Sternen, beim Wiederholen nur die Differenz. Sie haben eine eigene Anzeige und
+  zählen nicht zu Serie, Wochenziel oder Fortschritt.
+- **13 Welten:** Hortus, Silva, Mare, Mons, Caelum, Insula, Vallis, Stella, Desertum, Glacies, Vulcanus, Flumen und
+  Aurora, jede mit eigener gezeichneter Landschaft, danach geht es mit neuen Durchgängen weiter. Auf dem Desktop füllt
+  das Spielfeld die ganze Fläche, auf dem Handy passt es sich an.
+- **Für Eltern:** Elternprofile spielen standardmässig in der Vorschau (alle Welten offen, ohne Runden, eigener
+  Spielstand). Im Profilfenster lässt sich auf **Live** umstellen, dann spielt man genau wie ein Kind.
+
+Früchte, Landschaften und Spiellogik sind eigene Arbeit (SVG, ohne Bilder Dritter). Schrift: Fredoka (SIL Open Font License).
+
+![Fructus: Levelkarte mit der Welt Hortus](docs/fructus-karte.jpg)
+![Fructus: Spielfeld auf dem Desktop](docs/fructus-spiel.jpg)
 
 ## Voraussetzungen
 
@@ -126,7 +154,7 @@ Alle Einstellungen mit Erklärung stehen in `.env.example`. Dazu kommen die KI-V
 | `DATA_VOLUME` | Name des Docker-Volumes für die Daten |
 | `DEFAULT_PROFILE` | Name des ersten Profils |
 
-Das Lehrmittel eines Fachs trägt man in den Einstellungen ein. Es dient nur als Hinweis für die KI.
+Das Lehrmittel eines Fachs trägt man im Reiter „Fächer“ ein. Es dient nur als Hinweis für die KI.
 
 ## Entwicklung
 

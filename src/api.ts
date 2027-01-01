@@ -21,7 +21,7 @@ export type ParentGame = { enabled: boolean; rounds: number; activeLevel: number
 export type BonusCard = { id: number; subject: string; prompt: string; answer: string; options: string[] };
 
 export type User = { id: number; name: string; color: string; isParent: boolean; hasPin: boolean; locked: boolean; gameEnabled: boolean; game: ParentGame; goal: number; voices: Record<string, string>; slow: boolean };
-export type UserPatch = Partial<Pick<User, "name" | "color" | "isParent" | "gameEnabled" | "goal" | "voices" | "slow">>;
+export type UserPatch = Partial<Pick<User, "name" | "color" | "isParent" | "gameEnabled" | "goal" | "voices" | "slow">> & { pin?: string };
 
 /** Aktives Profil dieses Geräts (kein Login: nur eine Auswahl, im Browser gemerkt). */
 export const userStore = {
@@ -58,7 +58,7 @@ async function unlockProfile(id: number, pin: string): Promise<string> {
 }
 
 /**
- * Auf ein anderes Profil wechseln. Geschützte Profile (eigene PIN, Elternprofil mit Eltern-PIN) fragen nach der PIN.
+ * Auf ein anderes Profil wechseln. Geschützte Profile fragen nach der PIN (eigene PIN oder die PIN eines Elternteils).
  * false = abgebrochen. Nach dem Wechsel lädt die Seite neu.
  */
 export async function switchProfile(u: { id: number; name: string; locked: boolean; isParent: boolean }): Promise<boolean> {
@@ -66,7 +66,7 @@ export async function switchProfile(u: { id: number; name: string; locked: boole
   if (u.id === userStore.get() && (!u.locked || profileStore.get()?.u === u.id)) return true;
   let key = "";
   if (u.locked) {
-    let msg = u.isParent ? `${u.name} ist ein Elternprofil. Bitte gib die Eltern-PIN oder die PIN von ${u.name} ein.` : `Bitte gib die PIN von ${u.name} ein.`;
+    let msg = `Bitte gib die PIN von ${u.name} ein. Die PIN eines Elternteils geht auch.`;
     for (;;) {
       const pin = await promptDialog({ title: `Profil ${u.name}`, message: msg, placeholder: "PIN", confirmLabel: "Öffnen", secret: true });
       if (pin === null) return false;
@@ -105,7 +105,7 @@ let asking: Promise<boolean> | null = null;
 /** PIN-Popup (wiederholt sich bei falscher PIN). true = entsperrt, false = abgebrochen. */
 export function askParentPin(): Promise<boolean> {
   asking ??= (async () => {
-    let msg = "Diese Aktion ist nur für Eltern. Bitte gib die PIN ein.";
+    let msg = "Das ist nur für Eltern. Bitte gib deine Eltern-PIN ein (die persönliche PIN eines Elternprofils).";
     for (;;) {
       const pin = await promptDialog({ title: "Eltern-PIN", message: msg, placeholder: "PIN", confirmLabel: "Entsperren", secret: true });
       if (pin === null) return false;
@@ -197,16 +197,6 @@ export const api = {
   parentStatus: () => req<{ hasPin: boolean; unlocked: boolean; minutes: number }>(`/api/parent/status`),
   parentLock: async () => {
     await req(`/api/parent/lock`, { method: "POST" }).catch(() => {});
-    parentStore.clear();
-    parentChanged();
-  },
-  setPin: async (pin: string) => {
-    const r = await req<{ token: string }>(`/api/parent/pin`, { ...json({ pin }), method: "PUT" });
-    parentStore.set(r.token);
-    parentChanged();
-  },
-  removePin: async () => {
-    await req<{ ok: true }>(`/api/parent/pin`, { method: "DELETE" });
     parentStore.clear();
     parentChanged();
   },

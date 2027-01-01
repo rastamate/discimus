@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, switchProfile, userStore, type Settings, type User, type UserPatch } from "./api";
 import { Ic } from "./icons";
-import { confirmDialog } from "./Dialog";
+import { confirmDialog, promptDialog } from "./Dialog";
 import { VoicePicker } from "./VoicePicker";
 import { isoDate } from "./util";
 
@@ -27,6 +27,9 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [hasPin, setHasPin] = useState(user?.hasPin ?? false);
+  const [pin1, setPin1] = useState("");
+  const [pin2, setPin2] = useState("");
+  const needPin = isParent && !hasPin; // Elternprofile brauchen eine PIN
   const isCurrent = !!user && userStore.get() === user.id;
 
   useEffect(() => {
@@ -41,10 +44,12 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
 
   async function save() {
     if (!name.trim()) return setErr("Bitte einen Namen eingeben.");
+    if (needPin && !/^\d{4,8}$/.test(pin1)) return setErr("Elternprofile brauchen eine PIN aus 4 bis 8 Ziffern.");
+    if (needPin && pin1 !== pin2) return setErr("Die beiden PINs sind nicht gleich.");
     setBusy(true);
     setErr("");
     try {
-      const patch: UserPatch = { name: name.trim(), color, isParent, gameEnabled, voices, slow, ...(isParent ? {} : { goal }) };
+      const patch: UserPatch = { name: name.trim(), color, isParent, gameEnabled, voices, slow, ...(isParent ? {} : { goal }), ...(needPin ? { pin: pin1 } : {}) };
       const id = user ? user.id : (await api.addUser(name.trim())).id;
       await api.updateUser(id, patch);
       if (isCurrent) window.dispatchEvent(new Event("adjuvo:settings")); // eigene Stimmen sofort übernehmen
@@ -60,6 +65,22 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
 
   function useHere() {
     if (user) switchProfile(user);
+  }
+
+  /** Vergessene PIN eines Elternprofils ersetzen (Eltern-Bereich ist entsperrt, die alte PIN braucht es nicht). */
+  async function newParentPin() {
+    if (!user) return;
+    const a = await promptDialog({ title: `Neue PIN für ${user.name}`, message: "4 bis 8 Ziffern.", placeholder: "PIN", confirmLabel: "Weiter", secret: true });
+    if (a === null) return;
+    const b = await promptDialog({ title: "PIN wiederholen", message: "Bitte die neue PIN noch einmal eingeben.", placeholder: "PIN", confirmLabel: "Speichern", secret: true });
+    if (b === null) return;
+    if (a !== b) return setErr("Die beiden PINs waren nicht gleich.");
+    try {
+      await api.setProfilePin(user.id, { pin: a });
+      setNote(`${user.name} hat eine neue PIN.`);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
   }
 
   async function resetPin() {
@@ -136,9 +157,15 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
           </div>
           <p className="muted small">
             {isParent
-              ? "Elternteil: kein Wochenziel und nicht in der Kinder-Übersicht. Der Wechsel in dieses Profil braucht die Eltern-PIN (sobald eine gesetzt ist). Fructus läuft im Vorschau-Modus (ohne Runden, ohne Frucht-XP)."
+              ? "Elternteil: braucht eine eigene PIN. Diese PIN öffnet den Eltern-Bereich, die Fächer und jedes Profil. Kein Wochenziel; Fructus läuft im Vorschau-Modus (ohne Runden, ohne Frucht-XP)."
               : "Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle 5000 Lern-XP."}
           </p>
+          {needPin && (
+            <div className="pin-pair">
+              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} placeholder="PIN (4 bis 8 Ziffern)" value={pin1} onChange={(e) => setPin1(e.target.value.replace(/\D/g, ""))} aria-label="PIN für das Elternprofil" />
+              <input type="password" inputMode="numeric" autoComplete="new-password" maxLength={8} placeholder="PIN wiederholen" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ""))} aria-label="PIN wiederholen" />
+            </div>
+          )}
         </section>
 
         {!isParent && (
@@ -182,8 +209,9 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
         {user && (
           <section className="pdlg-sec">
             <div className="pdlg-label">Profil-PIN</div>
-            <p className="muted small">{hasPin ? `${user.name} hat eine eigene PIN.` : `${user.name} hat keine eigene PIN.`} Setzen und ändern kann sie das Profil selbst unter «Mein Profil» (Namensknopf oben).</p>
-            {hasPin && <button type="button" className="btn small-btn danger" onClick={resetPin}><Ic name="refresh" size={15} /> PIN zurücksetzen</button>}
+            <p className="muted small">{hasPin ? `${user.name} hat eine eigene PIN.` : `${user.name} hat keine eigene PIN.`} Ändern kann sie das Profil selbst unter «Mein Profil» (Namensknopf oben).</p>
+            {hasPin && user.isParent && <button type="button" className="btn small-btn" onClick={newParentPin}><Ic name="lock" size={15} /> Neue PIN vergeben</button>}
+            {hasPin && !user.isParent && <button type="button" className="btn small-btn danger" onClick={resetPin}><Ic name="refresh" size={15} /> PIN zurücksetzen</button>}
           </section>
         )}
 

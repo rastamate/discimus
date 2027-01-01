@@ -59,7 +59,7 @@ export function Subjects() {
         ) : (
           <div className="card notice subj-lock">
             <Ic name="lock" size={16} />
-            <span>Zum Ändern braucht es die Eltern-PIN.</span>
+            <span>Zum Ändern braucht es die PIN eines Elternteils.</span>
             <button className="btn small-btn" onClick={() => setUnlocking(true)}>Entsperren</button>
           </div>
         )

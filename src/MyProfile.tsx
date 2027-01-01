@@ -6,7 +6,7 @@ import { VoicePicker } from "./VoicePicker";
 import { voiceCfg } from "./util";
 
 /**
- * „Mein Profil“ (Namensknopf oben): Profil wechseln, Stimme und Tempo, eigene PIN. Alles ohne Eltern-PIN;
+ * „Mein Profil“ (Namensknopf oben): Profil wechseln, Stimme und Tempo, eigene PIN. Alles ohne Eltern-Freigabe;
  * der Rest (Name, Rolle, Fructus, Wochenziel …) liegt im Profil-Popup im Eltern-Bereich.
  */
 export function MyProfile() {
@@ -150,11 +150,11 @@ export function MyProfile() {
             <div className="pdlg-label">Meine PIN</div>
             <p className="muted small">
               {me.hasPin ? "Dein Profil ist mit deiner PIN geschützt." : "Ohne PIN kann jedes Profil auf diesem Gerät zu dir wechseln."}
-              {me.isParent && " Elternprofile öffnet zusätzlich immer die Eltern-PIN."}
+              {me.isParent && " Als Elternteil öffnet deine PIN auch den Eltern-Bereich, die Fächer und jedes Profil. Elternprofile brauchen immer eine PIN."}
             </p>
             <div className="row gap">
               <button type="button" className="btn small-btn" onClick={() => changePin(false)}><Ic name="lock" size={15} /> {me.hasPin ? "PIN ändern" : "PIN einschalten"}</button>
-              {me.hasPin && <button type="button" className="btn small-btn danger" onClick={() => changePin(true)}>PIN entfernen</button>}
+              {me.hasPin && !me.isParent && <button type="button" className="btn small-btn danger" onClick={() => changePin(true)}>PIN entfernen</button>}
             </div>
           </section>
         )}

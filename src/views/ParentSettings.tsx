@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, userStore, type Settings, type User } from "../api";
 import { Ic } from "../icons";
-import { PinSettings } from "./PinSettings";
 import { ProfileDialog } from "../ProfileDialog";
 
-/** Alles, was die Eltern-PIN braucht: Profile, PIN, Lernpause am Wochenende (im Eltern-Bereich). */
+/** Alles, was eine Eltern-PIN braucht: Profile, Lernpause am Wochenende (im Eltern-Bereich). */
 export function ParentSettings({ onChange }: { onChange?: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [s, setS] = useState<Settings | null>(null);
@@ -49,13 +48,16 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
           <strong className="profile-name">Neues Profil</strong>
         </button>
       </div>
-      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Die Einheiten sind für alle gleich. Jedes Profil kann unter «Mein Profil» (Namensknopf oben) eine eigene PIN setzen; Elternprofile sind mit der Eltern-PIN geschützt.</p>
+      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Die Einheiten sind für alle gleich. Jedes Profil kann unter «Mein Profil» (Namensknopf oben) eine eigene PIN setzen; Elternprofile brauchen eine.</p>
       {editing && (
         <ProfileDialog user={editing === "new" ? null : editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={() => { load(); onChange?.(); }} />
       )}
 
-      <h2>Eltern-PIN</h2>
-      <PinSettings />
+      <h2>PINs</h2>
+      <div className="card notice">
+        <Ic name="lock" size={16} />{" "}
+        Es gibt keine gemeinsame Eltern-PIN: Jedes Elternprofil hat seine eigene PIN, und jede davon öffnet den Eltern-Bereich, die Fächer und alle Profile. Ändern kann sie jeder Elternteil unter «Mein Profil» (Namensknopf oben). Ein Gerät bleibt nach der Eingabe 15 Minuten entsperrt.
+      </div>
 
       <h2>Lernpause</h2>
       {s && (

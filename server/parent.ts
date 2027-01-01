@@ -2,9 +2,11 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db, dayStr, getSetting, setSetting } from "./db";
 import { parentGameInfo } from "./game";
-import { dropParentProfileKeys } from "./profiles";
 
-/** Eltern-PIN: geschützte Bereiche brauchen einen gültigen Entsperr-Token (Header „x-parent“). Ohne gesetzte PIN ist alles offen. */
+/**
+ * Eltern-Freigabe: geschützte Bereiche brauchen einen gültigen Entsperr-Token (Header „x-parent“). Es gibt keine gemeinsame
+ * Eltern-PIN mehr: Jede persönliche PIN eines Elternprofils (Setting `pin_u<id>`) entsperrt. Hat kein Elternteil eine PIN, ist alles offen.
+ */
 const UNLOCK_MIN = 15;
 const MAX_FAILS = 5;
 const LOCK_SECONDS = 60;
@@ -15,13 +17,20 @@ const tokens = new Map<string, number>(); // Token → Ablauf (verlängert sich 
 let fails = 0;
 let lockedUntil = 0;
 
-export const hasPin = () => !!getSetting("parent_pin");
+/** Hashes der persönlichen PINs aller Elternprofile. */
+const parentPins = () =>
+  (db.prepare(`SELECT s.value FROM settings s JOIN users u ON s.key = 'pin_u' || u.id WHERE u.is_parent = 1`).all() as { value: string }[]).map((r) => r.value);
+/** Gibt es mindestens eine Eltern-PIN? Sonst ist alles offen. */
+export const hasPin = () => parentPins().length > 0;
 
 export function hashPin(pin: string, salt = randomBytes(16).toString("hex")) {
   return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}`;
 }
-/** Prüft eine PIN gegen einen gespeicherten Hash (Standard: die Eltern-PIN). */
-export function checkPin(pin: string, stored = getSetting("parent_pin")): boolean {
+/** Passt die PIN zu irgendeinem Elternprofil? */
+export const checkParentPin = (pin: string) => parentPins().some((h) => checkPin(pin, h));
+
+/** Prüft eine PIN gegen einen gespeicherten Hash. */
+export function checkPin(pin: string, stored: string | undefined): boolean {
   const [salt, hash] = (stored ?? "").split(":");
   if (!salt || !hash) return false;
   const a = Buffer.from(hash, "hex");
@@ -52,9 +61,7 @@ const PROTECTED: [string, RegExp][] = [
   ["POST", /^\/api\/settings\/reset-xp$/],
   ["GET", /^\/api\/parent\/overview$/],
   ["PUT", /^\/api\/parent\/goal$/],
-  ["PUT", /^\/api\/parent\/pin$/],
   ["PUT", /^\/api\/parent\/fructus$/],
-  ["DELETE", /^\/api\/parent\/pin$/],
   ["DELETE", /^\/api\/users\/\d+\/pin$/], // Profil-PIN zurücksetzen (Eltern)
 ];
 
@@ -92,12 +99,18 @@ export function goalFor(userId: number) {
 }
 
 export function registerParent(app: FastifyInstance, userExists: (id: number) => boolean) {
+  // Umstellung (01.01.2027): gemeinsame Eltern-PIN wird zur eigenen PIN aller Elternprofile ohne PIN
+  const legacy = getSetting("parent_pin");
+  if (legacy) {
+    for (const { id } of db.prepare(`SELECT id FROM users WHERE is_parent = 1`).all() as { id: number }[])
+      if (!getSetting(`pin_u${id}`)) setSetting(`pin_u${id}`, legacy);
+    db.prepare(`DELETE FROM settings WHERE key = 'parent_pin'`).run();
+  }
+
   app.addHook("onRequest", async (req, reply) => {
     const path = req.url.split("?")[0];
     if (!PROTECTED.some(([m, re]) => m === req.method && re.test(path))) return;
-    // PIN erstmals festlegen ist offen, solange keine existiert
-    if (!hasPin() && req.method === "PUT" && path === "/api/parent/pin") return;
-    if (!valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür brauchst du die Eltern-PIN.", code: "parent" });
+    if (!valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür braucht es die PIN eines Elternteils.", code: "parent" });
   });
 
   // Einstellungen: Stimme und Tempo sind frei (pro Profil); Fächer, Lehrmittel und Lernpause gelten für alle und brauchen die PIN
@@ -105,7 +118,7 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
   app.addHook("preHandler", async (req, reply) => {
     if (req.method !== "PUT" || req.url.split("?")[0] !== "/api/settings") return;
     const open = Object.keys((req.body ?? {}) as object).every((k) => OPEN_SETTINGS.has(k));
-    if (!open && !valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür brauchst du die Eltern-PIN.", code: "parent" });
+    if (!open && !valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür braucht es die PIN eines Elternteils.", code: "parent" });
   });
 
   app.get("/api/parent/status", async (req) => ({ hasPin: hasPin(), unlocked: valid(req.headers["x-parent"]), minutes: UNLOCK_MIN }));
@@ -115,7 +128,7 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
     const wait = Math.ceil((lockedUntil - Date.now()) / 1000);
     if (wait > 0) return reply.code(429).send({ error: `Zu viele Versuche. Bitte in ${wait} Sekunden nochmal probieren.` });
     const pin = String((req.body as { pin?: string })?.pin ?? "");
-    if (!checkPin(pin)) {
+    if (!checkParentPin(pin)) {
       if (++fails >= MAX_FAILS) {
         fails = 0;
         lockedUntil = Date.now() + LOCK_SECONDS * 1000;
@@ -132,25 +145,6 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
   app.post("/api/parent/lock", async (req) => {
     const t = req.headers["x-parent"];
     if (typeof t === "string") tokens.delete(t);
-    return { ok: true };
-  });
-
-  app.put("/api/parent/pin", async (req, reply) => {
-    const pin = String((req.body as { pin?: string })?.pin ?? "");
-    if (!/^\d{4,8}$/.test(pin)) return reply.code(400).send({ error: "Die PIN besteht aus 4 bis 8 Ziffern." });
-    const had = hasPin();
-    setSetting("parent_pin", hashPin(pin));
-    tokens.clear();
-    dropParentProfileKeys(); // Elternprofile: neue PIN gilt sofort
-    const token = randomBytes(24).toString("base64url");
-    tokens.set(token, Date.now() + UNLOCK_MIN * 60_000);
-    return { token, changed: had };
-  });
-
-  app.delete("/api/parent/pin", async () => {
-    db.prepare(`DELETE FROM settings WHERE key = 'parent_pin'`).run();
-    tokens.clear();
-    dropParentProfileKeys();
     return { ok: true };
   });
 

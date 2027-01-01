@@ -953,3 +953,5 @@ a.pill:hover { border-color: var(--accent); }
 .me-user svg { color: var(--muted); flex-shrink: 0; }
 .me-foot { align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .who-lock { display: inline-flex; align-items: center; gap: 0.2rem; }
+.pin-pair { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.pin-pair input { flex: 1 1 160px; min-width: 0; font: inherit; padding: 0.5rem 0.8rem; border-radius: 12px; border: 2px solid var(--border); }

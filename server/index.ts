@@ -12,7 +12,7 @@ import { queueGrammar, resumeGrammar } from "./grammar";
 import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, setSlow, userVoices, LANGS, langOf as langOfVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
 import { weekendPause } from "./progress";
 import { registerParent, goalOf } from "./parent";
-import { registerProfiles, hasOwnPin, profileLocked } from "./profiles";
+import { registerProfiles, hasOwnPin, profileLocked, setOwnPin } from "./profiles";
 import { registerGame, gameEnabled, parentGameInfo } from "./game";
 import { SUBJECT_LIST, DEFAULT_ENABLED, subjectOrDefault as subjectConfigFor } from "../shared/subjects";
 import type { Card, Draft, GrammarItem, Overview, UnitDetail } from "../shared/types";
@@ -133,13 +133,16 @@ app.post("/api/users", async (req, reply) => {
 app.put("/api/users/:id", async (req, reply) => {
   const id = Number((req.params as { id: string }).id);
   if (!userExists(id)) return reply.code(404).send({ error: "Profil nicht gefunden." });
-  const b = (req.body ?? {}) as { name?: string; isParent?: boolean; color?: string; gameEnabled?: boolean; goal?: number; voices?: Record<string, string>; slow?: boolean };
+  const b = (req.body ?? {}) as { name?: string; isParent?: boolean; color?: string; gameEnabled?: boolean; goal?: number; voices?: Record<string, string>; slow?: boolean; pin?: string };
   // erst alles prüfen, dann schreiben (kein halb gespeichertes Profil)
   const name = b.name !== undefined ? String(b.name).trim().slice(0, 30) : undefined;
   if (name !== undefined && !name) return reply.code(400).send({ error: "Bitte einen Namen eingeben." });
   if (b.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(b.color))) return reply.code(400).send({ error: "Ungültige Farbe." });
   const goal = b.goal !== undefined ? Math.round(Number(b.goal)) : undefined;
   if (goal !== undefined && (!Number.isFinite(goal) || goal < 0 || goal > 20000)) return reply.code(400).send({ error: "Ungültiges Ziel (0 bis 20000 XP)." });
+  if (b.pin !== undefined && !/^\d{4,8}$/.test(String(b.pin))) return reply.code(400).send({ error: "Die PIN besteht aus 4 bis 8 Ziffern." });
+  const willBeParent = b.isParent ?? !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(id) as { is_parent: number }).is_parent;
+  if (willBeParent && b.pin === undefined && !hasOwnPin(id)) return reply.code(400).send({ error: "Elternprofile brauchen eine PIN.", code: "needPin" });
   const voiceChanges: string[] = [];
   if (b.voices && typeof b.voices === "object") {
     for (const [lang, raw] of Object.entries(b.voices)) {
@@ -152,6 +155,7 @@ app.put("/api/users/:id", async (req, reply) => {
   }
   if (name !== undefined) db.prepare(`UPDATE users SET name = ? WHERE id = ?`).run(name, id);
   if (b.color !== undefined) db.prepare(`UPDATE users SET color = ? WHERE id = ?`).run(b.color, id);
+  if (b.pin !== undefined) setOwnPin(id, String(b.pin));
   if (b.isParent !== undefined) db.prepare(`UPDATE users SET is_parent = ? WHERE id = ?`).run(b.isParent ? 1 : 0, id);
   if (b.gameEnabled !== undefined) setSetting(`game_off_${id}`, b.gameEnabled ? "0" : "1");
   if (goal !== undefined) setSetting(`goal_${id}`, String(goal));

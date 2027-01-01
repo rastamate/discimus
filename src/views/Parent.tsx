@@ -22,7 +22,7 @@ export function ParentGate({ children, inline }: { children: ReactNode; inline?:
     <form className={"card gate" + (inline ? " inline" : "")} onSubmit={async (e) => { e.preventDefault(); setErr(""); try { await unlockWith(pin); setPin(""); } catch (x) { setErr((x as Error).message); setPin(""); } }}>
       <span className="tile big" style={{ ["--c" as string]: "#ef5a33" }}><Ic name="lock" size={30} /></span>
       <h2>Nur für Eltern</h2>
-      <p className="muted">{inline ? "Die weiteren Einstellungen sind gesperrt. " : ""}Gib die Eltern-PIN ein. Danach ist dieses Gerät {st.minutes} Minuten entsperrt.</p>
+      <p className="muted">{inline ? "Das ist gesperrt. " : ""}Gib deine Eltern-PIN ein (die PIN eines Elternprofils). Danach ist dieses Gerät {st.minutes} Minuten entsperrt.</p>
       <input className="answer-input pin-input" type="password" inputMode="numeric" autoComplete="off" autoFocus maxLength={8} placeholder="PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
       {err && <p className="error">{err}</p>}
       <div className="row gap center">
@@ -64,7 +64,7 @@ export function Parent() {
       </div>
       <h2>Kinder</h2>
       <p className="muted">Übersicht pro Kind (Woche von Montag bis Sonntag). Wochenziel, Stimmen, Fructus und alles Weitere stellst du über «Einstellungen» beim Kind ein. Serien-Boni und Frucht-XP zählen nicht mit.</p>
-      {!pinSet && <p className="card notice"><Ic name="lock" size={16} /> Es ist noch keine Eltern-PIN gesetzt, alle können alles ändern. Du legst sie weiter unten unter «Eltern-PIN» fest.</p>}
+      {!pinSet && <p className="card notice"><Ic name="lock" size={16} /> Noch kein Elternprofil hat eine PIN, deshalb können alle alles ändern. Stelle weiter unten unter «Profile» bei deinem Profil die Rolle «Elternteil» ein und vergib eine PIN.</p>}
 
       {ov.users.length === 0 && <p className="card notice">Alle Profile sind als Elternteil markiert. Stelle unten unter «Profile» bei mindestens einem Profil die Rolle «Kind» ein.</p>}
       {ov.users.map((u) => {

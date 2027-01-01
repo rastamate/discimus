@@ -33,9 +33,10 @@ Discimus ist eine Untermarke von [Adjuvo](https://adjuvo.ch).
 - **Serie und Fortschritt:** Ein Lerntag zählt ab 50 XP (alle Fächer zusammen). Serien-Boni bei 3, 7, 10, 14, 21, 30, 50 und 100 Tagen in Folge
   (150 bis 12'000 XP, einmalig pro Serie) mit Sterne-Animation. Das Fortschritts-Dashboard zeigt Gesamt-XP, Meilensteine, den Verlauf der letzten
   30 Tage, eine 12-Wochen-Übersicht und die XP je Fach. Das Wochenende ist standardmässig Lernpause (Samstag und Sonntag unterbrechen die Serie nicht), in den Einstellungen abschaltbar.
-- **Wochenziel und Eltern-PIN:** Eltern setzen pro Kind ein Wochenziel in XP und sehen den Verlauf der letzten Wochen. Eine
-  optionale PIN schützt Fächerwahl, Einstellungen, Löschen und den Eltern-Bereich. Kinder dürfen weiterhin lernen, neue Einheiten
-  anlegen sowie Stimme und Tempo einstellen. Die PIN ist ein Schutz vor Versehen, kein Login.
+- **Wochenziel und PINs:** Eltern setzen pro Kind ein Wochenziel in XP und sehen den Verlauf der letzten Wochen. Jedes Profil
+  kann eine eigene PIN haben, Elternprofile brauchen eine. Die PIN eines Elternteils öffnet den Eltern-Bereich, die Fächerwahl,
+  das Löschen und jedes Profil. Kinder dürfen weiterhin lernen, neue Einheiten anlegen sowie Stimme und Tempo einstellen.
+  Alle Eltern-PINs vergessen? `docker compose exec discimus node dist/reset-pins.js` entfernt sie; danach im Eltern-Bereich neu vergeben.
 - **Sprachausgabe lokal:** Englisch mit Kokoro, Deutsch, Französisch und Italienisch mit Piper. Läuft im Container,
   ohne dass Texte das Gerät verlassen.
 

@@ -12,6 +12,7 @@ import { queueGrammar, resumeGrammar } from "./grammar";
 import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
 import { weekendPause } from "./progress";
 import { registerParent } from "./parent";
+import { registerGame } from "./game";
 import { SUBJECT_LIST, DEFAULT_ENABLED, subjectOrDefault as subjectConfigFor } from "../shared/subjects";
 import type { Card, Draft, GrammarItem, Overview, UnitDetail } from "../shared/types";
 
@@ -98,6 +99,7 @@ function todayPlan(uid: number, subject: string) {
 app.get("/health", async () => ({ ok: true }));
 
 registerParent(app, userExists); // Eltern-PIN, Wochenziel
+registerGame(app, userOf); // Fructus (Belohnungsspiel)
 
 const COLORS = ["#ef5a33", "#14a394", "#8b6cf0", "#4f9dff", "#e0a100", "#d9488f"];
 

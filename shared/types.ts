@@ -80,6 +80,22 @@ export type Stats = {
   history: { day: string; xp: number; ok: boolean }[];
   subjects: { id: string; xp: number }[];
   recent: { subject: string; mode: string; total: number; correct: number; xp: number; ts: string }[];
+  game: GameSummary;
+};
+
+/** Fructus (Belohnungsspiel): Stufe = Anzahl freigeschalteter Welten. */
+export type GameSummary = {
+  stage: number;
+  learnXp: number; // ohne Serien-Boni und Frucht-XP
+  nextAt: number; // Lern-XP für die nächste Stufe
+  stageXp: number;
+  fruitXp: number;
+  fruitToday: number;
+  dailyCap: number;
+  preview: boolean;
+  unseen: number; // 0 = nichts Neues, sonst die neu erreichte Stufe (Popup)
+  levelsDone: number;
+  stars: number;
 };
 
 export type StudyMode = "flash" | "quiz" | "type" | "listen" | "cloze" | "grammar" | "memory" | "dictation" | "truefalse" | "order" | "match" | "classify" | "scramble" | "guess";

@@ -1,5 +1,5 @@
 import { promptDialog } from "./Dialog";
-import type { Card, Draft, GrammarItem, Overview, Stats, StreakEvent, UnitDetail } from "../shared/types";
+import type { Card, Draft, GameSummary, GrammarItem, Overview, Stats, StreakEvent, UnitDetail } from "../shared/types";
 
 export type Settings = {
   voice: string;
@@ -12,6 +12,12 @@ export type Settings = {
   books: Record<string, string>;
   voices: { id: string; label: string; desc: string; country: "gb" | "us" | "sct" | "de" | "fr" | "it"; lang: "en" | "de" | "fr" | "it"; available: boolean }[];
 };
+
+export type GameState = GameSummary & {
+  worlds: { world: number; name: string; unlocked: boolean; needXp: number; levels: { id: number; stars: number; best: number; playable: boolean }[] }[];
+};
+export type GameResult = { stars: number; newBest: boolean; xp: number; capped: boolean; fruitToday: number; dailyCap: number };
+export type BonusCard = { id: number; subject: string; prompt: string; answer: string; options: string[] };
 
 export type User = { id: number; name: string; color: string; isParent: boolean };
 
@@ -165,6 +171,15 @@ export const api = {
   },
   pairClose: (t: string) => req<{ ok: true }>(`/api/pair/${t}`, { method: "DELETE" }).catch(() => {}),
   review: (id: number, correct: boolean, mode: string) => req<{ xp: number }>(`/api/cards/${id}/review`, json({ correct, mode })),
+  game: () => req<GameState>(`/api/game`),
+  gameSeen: () => req<{ ok: true }>(`/api/game/seen`, { method: "POST" }),
+  gameResult: async (b: { level: number; score: number; goalMet: boolean }) => {
+    const r = await req<GameResult>(`/api/game/result`, json(b));
+    window.dispatchEvent(new CustomEvent("adjuvo:fruit", { detail: r.xp })); // Frucht-Pille oben rechts aktualisieren
+    return r;
+  },
+  bonusCard: () => req<BonusCard>(`/api/game/bonus-card`),
+  setFructus: (b: { preview?: boolean; replay?: boolean }) => req<{ preview: boolean }>(`/api/parent/fructus`, { ...json(b), method: "PUT" }),
   session: (s: string, b: { mode: string; unitId?: number | null; total: number; correct: number; xp: number }) =>
     req<{ bonus: number }>(`/api/subjects/${s}/sessions`, json(b)),
 };

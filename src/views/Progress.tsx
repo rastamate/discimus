@@ -5,6 +5,8 @@ import { fmtDate, modeLabel } from "../util";
 import { SUBJECT_LIST, subjectConfig } from "../../shared/subjects";
 import type { Stats } from "../../shared/types";
 import { WeekGoal } from "./Parent";
+import { Fruit } from "../game/Fruit";
+import { FructusPreview } from "../game/FructusPill";
 
 const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 const dayOf = (iso: string) => {
@@ -18,6 +20,7 @@ export function Progress() {
   const [s, setS] = useState<Stats | null>(null);
   const [me, setMe] = useState<User | null>(null);
   const [err, setErr] = useState("");
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     api.stats().then(setS).catch((e) => setErr(e.message));
@@ -168,6 +171,29 @@ export function Progress() {
           </div>
         </section>
       </div>
+
+      <section>
+        <h2>Fructus</h2>
+        <div className="card fr-prog">
+          <span className="cherry-swing"><Fruit k={0} size={44} /></span>
+          {s.game.stage < 1 ? (
+            <div className="fr-prog-body">
+              <p><b>{s.game.learnXp.toLocaleString("de-CH")}</b> / {s.game.nextAt.toLocaleString("de-CH")} Lern-XP bis zum Früchte-Spiel</p>
+              <div className="bar goal-bar"><div style={{ width: `${Math.min(100, (s.game.learnXp / s.game.nextAt) * 100)}%` }} /></div>
+              <button className="btn small-btn" onClick={() => setPreview(true)}>Vorschau</button>
+            </div>
+          ) : (
+            <div className="fr-prog-body">
+              <p>
+                <b>{s.game.fruitXp}</b> Frucht-XP · {s.game.stage} {s.game.stage === 1 ? "Welt" : "Welten"} · {s.game.levelsDone} Levels · {s.game.stars} Sterne · heute {s.game.fruitToday}/{s.game.dailyCap}
+              </p>
+              <p className="muted small">Nächste Welt bei {s.game.nextAt.toLocaleString("de-CH")} Lern-XP (noch {(s.game.nextAt - s.game.learnXp).toLocaleString("de-CH")}). Frucht-XP zählen nicht zum Total.</p>
+              <a className="btn primary small-btn" href="#/fructus">Spielen</a>
+            </div>
+          )}
+        </div>
+        {preview && <FructusPreview game={s.game} onClose={() => setPreview(false)} />}
+      </section>
 
       {s.recent.length > 0 && (
         <section>

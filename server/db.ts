@@ -102,6 +102,21 @@ db.exec(`
     PRIMARY KEY (user_id, milestone, run_start)
   );
 
+  -- Fructus (Belohnungsspiel): beste Sterne/Punkte je Level und zuletzt gezeigte Freischalt-Stufe
+  CREATE TABLE IF NOT EXISTS game_progress (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    level INTEGER NOT NULL,
+    stars INTEGER NOT NULL DEFAULT 0,
+    best_score INTEGER NOT NULL DEFAULT 0,
+    plays INTEGER NOT NULL DEFAULT 0,
+    ts TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, level)
+  );
+  CREATE TABLE IF NOT EXISTS game_seen (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    stage INTEGER NOT NULL DEFAULT 0
+  );
+
   CREATE TABLE IF NOT EXISTS analyses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     day TEXT NOT NULL

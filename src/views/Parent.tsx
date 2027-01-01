@@ -41,11 +41,20 @@ export function Parent() {
   const [ov, setOv] = useState<Ov | null>(null);
   const [pinSet, setPinSet] = useState(true);
   const [err, setErr] = useState("");
+  const [fructus, setFructus] = useState<boolean | null>(null);
+  const [replayed, setReplayed] = useState(false);
   const load = () => api.parentOverview().then(setOv).catch((e) => setErr(e.message));
   useEffect(() => {
     load();
     api.parentStatus().then((s) => setPinSet(s.hasPin)).catch(() => {});
+    api.stats().then((s) => setFructus(s.game.preview)).catch(() => {});
   }, []);
+  async function saveFructus(b: { preview?: boolean; replay?: boolean }) {
+    const r = await api.setFructus(b);
+    setFructus(r.preview);
+    if (b.replay || b.preview) setReplayed(true);
+    window.dispatchEvent(new Event("adjuvo:fruit")); // Kopfleiste neu laden (Popup erscheint)
+  }
 
   async function setGoal(userId: number, goal: number) {
     await api.setGoal(userId, Math.max(0, Math.min(20000, goal)));
@@ -113,6 +122,24 @@ export function Parent() {
           </div>
         );
       })}
+
+      <section className="card parent-card">
+        <h2 style={{ marginTop: 0 }}>Fructus (Belohnungsspiel)</h2>
+        <p className="muted small">
+          Alle 5000 Lern-XP (ohne Serien-Boni) wird eine neue Welt mit 10 Levels freigeschaltet. Frucht-XP: höchstens 50 pro Tag, sie zählen weder zum Total noch zur Serie noch zum Wochenziel.
+        </p>
+        {fructus !== null && (
+          <label className="toggle">
+            <span>Vorschau: Welt 1 für alle Profile öffnen, auch unter 5000 Lern-XP (zum Ausprobieren)</span>
+            <input type="checkbox" checked={fructus} onChange={(e) => saveFructus({ preview: e.target.checked })} />
+            <span className="switch" />
+          </label>
+        )}
+        <div className="row gap" style={{ marginTop: "0.8rem", alignItems: "center" }}>
+          <button className="btn" onClick={() => saveFructus({ replay: true })}><Ic name="sparkles" size={16} /> Freischalt-Popup nochmal zeigen</button>
+          {replayed && <span className="muted small">Erscheint beim nächsten Seitenwechsel (bei freigeschalteten Profilen).</span>}
+        </div>
+      </section>
     </>
   );
 }

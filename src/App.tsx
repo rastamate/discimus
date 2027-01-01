@@ -17,6 +17,8 @@ import { Celebration } from "./Celebration";
 import { Progress } from "./views/Progress";
 import { MobileNav } from "./MobileNav";
 import { Parent, ParentGate } from "./views/Parent";
+import { Fructus } from "./views/Fructus";
+import { FructusPill, GameUnlock } from "./game/FructusPill";
 import { voiceCfg } from "./util";
 import type { StudyMode } from "../shared/types";
 import { SUBJECT_LIST } from "../shared/subjects";
@@ -52,11 +54,16 @@ function TopStats({ routeKey }: { routeKey: string }) {
     const load = () => api.stats().then(setSt).catch(() => {});
     load();
     window.addEventListener("adjuvo:streak", load); // nach einem neuen Serientag sofort aktualisieren
-    return () => window.removeEventListener("adjuvo:streak", load);
+    window.addEventListener("adjuvo:fruit", load); // nach einem Fructus-Level
+    return () => {
+      window.removeEventListener("adjuvo:streak", load);
+      window.removeEventListener("adjuvo:fruit", load);
+    };
   }, [routeKey]);
   useEffect(() => {
     api.users().then(setUsers).catch(() => {});
   }, [routeKey]);
+  const [unlockDone, setUnlockDone] = useState(0); // zuletzt weggeklickte Stufe (bis die Statistik neu geladen ist)
   const me = users.find((u) => u.id === userStore.get()) ?? users[0];
   if (!st) return <div className="topstats" />;
   const k = st.streak;
@@ -77,6 +84,8 @@ function TopStats({ routeKey }: { routeKey: string }) {
       <a className="pill trophy" href="#/stats" title="XP insgesamt (alle Fächer)">
         <Ic name="trophy" size={17} /> <b>{st.total}</b> <span className="pill-unit">XP</span>
       </a>
+      <FructusPill game={st.game} />
+      {st.game.unseen > 0 && st.game.unseen !== unlockDone && <GameUnlock game={st.game} onDone={() => setUnlockDone(st.game.unseen)} />}
     </div>
   );
 }
@@ -116,12 +125,14 @@ export function App() {
   const inSettings = subject === "settings";
   const inStats = subject === "stats";
   const inParent = subject === "parent";
-  const activeSubject = inSettings || inStats || inParent ? lastSubject() : subject;
+  const inFructus = subject === "fructus";
+  const activeSubject = inSettings || inStats || inParent || inFructus ? lastSubject() : subject;
 
   let view;
   if (inSettings) view = <Settings />;
   else if (inParent) view = <ParentGate><Parent /></ParentGate>;
   else if (inStats) view = <Progress />;
+  else if (inFructus) view = <Fructus key={key} level={parts[1] ? Number(parts[1]) : null} />;
   else if (page === "new") view = <NewUnit subject={subject} />;
   else if (page === "trainer") view = <Trainer subject={subject} />;
   else if (page === "upload") view = <Upload key={key} subject={subject} unitId={params.get("unit") ? Number(params.get("unit")) : null} />;
@@ -150,7 +161,7 @@ export function App() {
         </a>
         <div className="subjects">
           {SUBJECTS.filter((s) => enabled.includes(s.id) || s.id === subject).map((s) => {
-            const on = !inSettings && !inStats && !inParent && s.id === activeSubject;
+            const on = !inSettings && !inStats && !inParent && !inFructus && s.id === activeSubject;
             return (
               <div key={s.id} className="subject-group">
                 <a href={`#/${s.id}`} className={"subject" + (on ? " active" : "")}>
@@ -184,7 +195,7 @@ export function App() {
           <span className="label">Einstellungen</span>
         </a>
       </nav>
-      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSettings ? "settings" : inStats ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
+      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSettings ? "settings" : inStats || inFructus ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
       <main className="main">
         <TopStats routeKey={key} />
         {view}

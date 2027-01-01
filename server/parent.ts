@@ -7,6 +7,7 @@ const UNLOCK_MIN = 15;
 const MAX_FAILS = 5;
 const LOCK_SECONDS = 60;
 const BONUS = "_bonus";
+const GAME = "_game"; // Frucht-XP zählen nicht zum Wochenziel
 
 const tokens = new Map<string, number>(); // Token → Ablauf (verlängert sich bei Benutzung)
 let fails = 0;
@@ -49,6 +50,7 @@ const PROTECTED: [string, RegExp][] = [
   ["GET", /^\/api\/parent\/overview$/],
   ["PUT", /^\/api\/parent\/goal$/],
   ["PUT", /^\/api\/parent\/pin$/],
+  ["PUT", /^\/api\/parent\/fructus$/],
   ["DELETE", /^\/api\/parent\/pin$/],
 ];
 
@@ -70,7 +72,7 @@ export function weeklyXp(userId: number, weeks: number): { week: string; xp: num
     w.setDate(w.getDate() + 7 * i);
     out.set(dayStr(w), 0);
   }
-  const rows = db.prepare(`SELECT day, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject != ? AND day >= ? GROUP BY day`).all(userId, BONUS, first) as { day: string; xp: number }[];
+  const rows = db.prepare(`SELECT day, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) AND day >= ? GROUP BY day`).all(userId, BONUS, GAME, first) as { day: string; xp: number }[];
   for (const r of rows) {
     const w = weekStart(new Date(r.day + "T00:00:00"));
     if (out.has(w)) out.set(w, out.get(w)! + r.xp);
@@ -169,9 +171,9 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
       users: users.map((u) => {
         const weeks = weeklyXp(u.id, 8);
         const subjects = db
-          .prepare(`SELECT subject AS id, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject != ? AND day >= ? GROUP BY subject ORDER BY xp DESC`)
-          .all(u.id, BONUS, ws) as { id: string; xp: number }[];
-        const days = (db.prepare(`SELECT COUNT(DISTINCT day) AS n FROM activity WHERE user_id = ? AND subject != ? AND day >= ? AND xp > 0`).get(u.id, BONUS, ws) as { n: number }).n;
+          .prepare(`SELECT subject AS id, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) AND day >= ? GROUP BY subject ORDER BY xp DESC`)
+          .all(u.id, BONUS, GAME, ws) as { id: string; xp: number }[];
+        const days = (db.prepare(`SELECT COUNT(DISTINCT day) AS n FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) AND day >= ? AND xp > 0`).get(u.id, BONUS, GAME, ws) as { n: number }).n;
         return { ...u, goal: goalOf(u.id), weeks, subjects, days };
       }),
     };

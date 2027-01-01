@@ -5,7 +5,7 @@ import type { StreakEvent } from "../shared/types";
 const STAR = "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8l-6.2 3.2L7 14.2 2 9.3l6.9-1z";
 
 /** Streut Sterne aus der Mitte (CSS-Animation; bei „Bewegung reduzieren“ ausgeblendet). */
-function Stars({ n, spread }: { n: number; spread: number }) {
+export function Stars({ n, spread }: { n: number; spread: number }) {
   const stars = useMemo(
     () =>
       Array.from({ length: n }, (_, i) => ({

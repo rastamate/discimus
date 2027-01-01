@@ -1,5 +1,6 @@
 import { db, addXp, dayStr, getSetting } from "./db";
 import type { StreakEvent, Stats } from "../shared/types";
+import { GAME, gameSummary, resetGame } from "./game";
 
 /** Ein Lerntag zählt, wenn an diesem Tag mindestens so viele XP verdient wurden (über alle Fächer). */
 export const STREAK_MIN_XP = 50;
@@ -7,6 +8,7 @@ export const STREAK_MIN_XP = 50;
 export const MILESTONES: [days: number, bonus: number][] = [[3, 150], [7, 400], [10, 700], [14, 1200], [21, 2000], [30, 3500], [50, 6000], [100, 12000]];
 /** Bonus-XP werden unter diesem „Fach“ gebucht, zählen nicht zum Lerntag und nicht zu den Fächern. */
 const BONUS = "_bonus";
+// Frucht-XP (GAME) zählen weder zum Lerntag noch zu den Fächern noch zum Total: eigene Anzeige.
 
 /** Standard: an. Nur wenn in den Einstellungen ausdrücklich ausgeschaltet („0“), unterbricht das Wochenende die Serie. */
 export const weekendPause = () => getSetting("weekend_pause") !== "0";
@@ -17,12 +19,12 @@ const parse = (iso: string) => {
 };
 
 const dayXp = (userId: number, day: string) =>
-  (db.prepare(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND day = ? AND subject != ?`).get(userId, day, BONUS) as { n: number }).n;
+  (db.prepare(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND day = ? AND subject NOT IN (?, ?)`).get(userId, day, BONUS, GAME) as { n: number }).n;
 
 function qualified(userId: number): Set<string> {
   const rows = db
-    .prepare(`SELECT day FROM activity WHERE user_id = ? AND subject != ? GROUP BY day HAVING SUM(xp) >= ?`)
-    .all(userId, BONUS, STREAK_MIN_XP) as { day: string }[];
+    .prepare(`SELECT day FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) GROUP BY day HAVING SUM(xp) >= ?`)
+    .all(userId, BONUS, GAME, STREAK_MIN_XP) as { day: string }[];
   return new Set(rows.map((r) => r.day));
 }
 
@@ -106,11 +108,12 @@ export function earn(userId: number, subject: string, xp: number): StreakEvent |
 
 export function resetProgress(userId: number) {
   db.prepare(`DELETE FROM streak_awards WHERE user_id = ?`).run(userId);
+  resetGame(userId);
 }
 
 export function statsFor(userId: number): Stats {
   const today = dayStr();
-  const total = (db.prepare(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ?`).get(userId) as { n: number }).n;
+  const total = (db.prepare(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject != ?`).get(userId, GAME) as { n: number }).n;
   const todayXp = dayXp(userId, today);
   const s = streakNow(userId);
   const earned = new Set(
@@ -119,7 +122,7 @@ export function statsFor(userId: number): Stats {
   const nextM = MILESTONES.find(([d]) => d > s.current) ?? null;
 
   const hist = new Map(
-    (db.prepare(`SELECT day, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject != ? GROUP BY day`).all(userId, BONUS) as { day: string; xp: number }[]).map((r) => [r.day, r.xp]),
+    (db.prepare(`SELECT day, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) GROUP BY day`).all(userId, BONUS, GAME) as { day: string; xp: number }[]).map((r) => [r.day, r.xp]),
   );
   const history: Stats["history"] = [];
   const d = new Date();
@@ -146,9 +149,10 @@ export function statsFor(userId: number): Stats {
       awardsEver: (db.prepare(`SELECT COUNT(*) AS n FROM streak_awards WHERE user_id = ?`).get(userId) as { n: number }).n,
     },
     history,
-    subjects: (db.prepare(`SELECT subject AS id, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject != ? GROUP BY subject ORDER BY xp DESC`).all(userId, BONUS) as { id: string; xp: number }[]),
+    subjects: (db.prepare(`SELECT subject AS id, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) GROUP BY subject ORDER BY xp DESC`).all(userId, BONUS, GAME) as { id: string; xp: number }[]),
     recent: db
       .prepare(`SELECT subject, mode, total, correct, xp, ts FROM sessions WHERE user_id = ? ORDER BY id DESC LIMIT 8`)
       .all(userId) as Stats["recent"],
+    game: gameSummary(userId),
   };
 }

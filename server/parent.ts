@@ -97,10 +97,11 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
     if (!valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür brauchst du die Eltern-PIN.", code: "parent" });
   });
 
-  // Einstellungen: nur Stimme und Tempo dürfen ohne PIN geändert werden (Kinder), alles andere nur mit PIN
+  // Einstellungen: Stimme, Tempo, Fächer und Lehrmittel sind frei; die Lernpause (weekendPause) braucht die PIN
+  const OPEN_SETTINGS = new Set(["voice", "slow", "subjects", "books"]);
   app.addHook("preHandler", async (req, reply) => {
     if (req.method !== "PUT" || req.url.split("?")[0] !== "/api/settings") return;
-    const open = Object.keys((req.body ?? {}) as object).every((k) => k === "voice" || k === "slow");
+    const open = Object.keys((req.body ?? {}) as object).every((k) => OPEN_SETTINGS.has(k));
     if (!open && !valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür brauchst du die Eltern-PIN.", code: "parent" });
   });
 

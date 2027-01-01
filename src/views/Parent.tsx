@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, unlockWith, type User } from "../api";
 import { ProfileDialog, gameLine } from "../ProfileDialog";
+import { ParentSettings } from "./ParentSettings";
 import { Ic } from "../icons";
 import { subjectOrDefault } from "../../shared/subjects";
 
@@ -61,10 +62,11 @@ export function Parent() {
         <h1 style={{ margin: 0 }}>Eltern-Bereich</h1>
         {pinSet && <button className="btn" onClick={() => api.parentLock().then(() => (location.hash = "#/"))}><Ic name="lock" size={16} /> Jetzt sperren</button>}
       </div>
+      <h2>Kinder</h2>
       <p className="muted">Übersicht pro Kind (Woche von Montag bis Sonntag). Wochenziel, Stimmen, Fructus und alles Weitere stellst du über «Einstellungen» beim Kind ein. Serien-Boni und Frucht-XP zählen nicht mit.</p>
-      {!pinSet && <p className="card notice"><Ic name="lock" size={16} /> Es ist noch keine Eltern-PIN gesetzt, alle können alles ändern. Du legst sie unter <a href="#/settings">Einstellungen</a> fest.</p>}
+      {!pinSet && <p className="card notice"><Ic name="lock" size={16} /> Es ist noch keine Eltern-PIN gesetzt, alle können alles ändern. Du legst sie weiter unten unter «Eltern-PIN» fest.</p>}
 
-      {ov.users.length === 0 && <p className="card notice">Alle Profile sind als Elternteil markiert. Stelle unter Einstellungen → Profile bei mindestens einem Profil die Rolle «Kind» ein.</p>}
+      {ov.users.length === 0 && <p className="card notice">Alle Profile sind als Elternteil markiert. Stelle unten unter «Profile» bei mindestens einem Profil die Rolle «Kind» ein.</p>}
       {ov.users.map((u) => {
         const now = u.weeks[u.weeks.length - 1];
         const pct = u.goal ? Math.min(100, Math.round((now.xp / u.goal) * 100)) : 0;
@@ -110,6 +112,8 @@ export function Parent() {
         );
       })}
       {editing && <ProfileDialog user={editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={load} />}
+
+      <ParentSettings onChange={load} />
     </>
   );
 }

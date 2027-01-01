@@ -141,13 +141,6 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
   const off = { error: "Fructus ist für dieses Profil ausgeschaltet.", code: "game_off" };
   splitPreviewProgress();
 
-  /** Elternprofil wählt selbst Vorschau oder Live (das Profil ist mit der eigenen PIN geöffnet). */
-  app.put("/api/game/mode", async (req, reply) => {
-    const uid = userOf(req);
-    if (!isParentUser(uid)) return reply.code(403).send({ error: "Nur Elternprofile können den Modus wählen." });
-    setLive(uid, !!(req.body as { live?: boolean } | null)?.live);
-    return gameSummary(uid);
-  });
 
   app.get("/api/game", async (req) => {
     const uid = userOf(req);

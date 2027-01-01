@@ -59,7 +59,7 @@ export function Fructus({ level }: { level: number | null }) {
       />
     );
   }
-  return <LevelMap state={state} onState={setState} />;
+  return <LevelMap state={state} />;
 }
 
 function Locked({ state }: { state: GameState }) {
@@ -84,12 +84,9 @@ function StarRow({ n, size = 14 }: { n: number; size?: number }) {
   );
 }
 
-function LevelMap({ state, onState }: { state: GameState; onState: (s: GameState) => void }) {
+function LevelMap({ state }: { state: GameState }) {
   const left = Math.max(0, state.nextAt - state.learnXp);
   const [demo, setDemo] = useState(false);
-  const [modeErr, setModeErr] = useState("");
-  const setMode = (live: boolean) =>
-    api.gameMode(live).then(() => api.game()).then((s) => (onState(s), window.dispatchEvent(new Event("adjuvo:fruit")))).catch((e) => setModeErr(e.message));
   return (
     <div className="fr-map">
       <header className="fr-map-head">
@@ -105,20 +102,10 @@ function LevelMap({ state, onState }: { state: GameState; onState: (s: GameState
         <div className="fr-chip"><span>Sterne</span><b>{state.stars}</b></div>
         <div className="fr-chip"><span>Levels</span><b>{state.levelsDone}</b></div>
       </section>
-      {state.parent && (
-        <div className="fr-mode">
-          <div className="role-seg" role="radiogroup" aria-label="Spielmodus">
-            <button type="button" role="radio" aria-checked={state.preview} className={state.preview ? "on" : ""} onClick={() => !state.preview && setMode(false)}>Vorschau</button>
-            <button type="button" role="radio" aria-checked={!state.preview} className={!state.preview ? "on" : ""} onClick={() => state.preview && setMode(true)}>Live</button>
-          </div>
-          <span className="muted small">{state.preview ? "Vorschau: alles offen, ohne Runden, eigener Spielstand." : "Live: du spielst wie ein Kind, mit Runden und Frucht-XP."}</span>
-          {modeErr && <span className="error">{modeErr}</span>}
-        </div>
-      )}
       {state.preview ? (
         <div className="card fr-banner">
           <b>Vorschau (Elternprofil)</b>
-          <span>Alle Levels der ersten Welten sind offen, es braucht keine Runden und es gibt keine Frucht-XP. Die Kinder spielen mit Runden: {state.roundsPerStage} pro {fmt(state.stageXp)} Lern-XP.</span>
+          <span>Alle Levels der ersten Welten sind offen, es braucht keine Runden und es gibt keine Frucht-XP. Die Kinder spielen mit Runden: {state.roundsPerStage} pro {fmt(state.stageXp)} Lern-XP. Live wie ein Kind spielen: Eltern-Bereich → dein Profil → Fructus.</span>
           <button className="btn small-btn" style={{ alignSelf: "flex-start", marginTop: "0.4rem" }} onClick={() => setDemo(true)}><Ic name="sparkles" size={15} /> Freischalt-Popup ansehen</button>
           {demo && <GameUnlock game={{ ...state, stage: Math.max(1, state.stage), rounds: state.roundsPerStage, activeLevel: null, first: true, unseen: 1 }} onDone={() => setDemo(false)} demo />}
         </div>

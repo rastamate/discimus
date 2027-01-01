@@ -239,7 +239,6 @@ export const api = {
     return r;
   },
   bonusCard: () => req<BonusCard>(`/api/game/bonus-card`),
-  gameMode: (live: boolean) => req<GameState>(`/api/game/mode`, { ...json({ live }), method: "PUT" }),
   setFructus: (b: { userId: number; enabled?: boolean; gift?: number; live?: boolean }) => req<ParentGame>(`/api/parent/fructus`, { ...json(b), method: "PUT" }),
   session: (s: string, b: { mode: string; unitId?: number | null; total: number; correct: number; xp: number }) =>
     req<{ bonus: number }>(`/api/subjects/${s}/sessions`, json(b)),

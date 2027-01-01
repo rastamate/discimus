@@ -38,6 +38,23 @@ const dropKeys = (id: number) => db.prepare(`DELETE FROM profile_tokens WHERE us
 /** Darf diese Anfrage im Namen des Profils handeln? */
 export const mayAct = (req: FastifyRequest, id: number) => !profileLocked(id) || keyValid(req.headers["x-profile"], id) || (hasPin() && parentValid(req.headers["x-parent"]));
 
+/** Kinder dürfen am eigenen Profil nur diese Felder ändern. */
+const SELF_CHILD = new Set(["color", "voices", "slow"]);
+/**
+ * Eigenes Profil bearbeiten ohne Eltern-Freigabe: Elternprofile (mit der eigenen PIN geöffnet) dürfen alles am eigenen Profil,
+ * Kinder nur Farbe, Stimmen und Tempo. Wird vom Eltern-Hook vor der Sperre gefragt (Body ist dann schon gelesen).
+ */
+export function selfEdit(req: FastifyRequest): boolean {
+  const uid = Number(req.headers["x-user"]);
+  if (!Number.isInteger(uid) || !userExists(uid) || !mayAct(req, uid)) return false;
+  const path = req.url.split("?")[0];
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const m = path.match(/^\/api\/users\/(\d+)$/);
+  if (req.method === "PUT" && m && Number(m[1]) === uid) return isParentUser(uid) || Object.keys(body).every((k) => SELF_CHILD.has(k));
+  if (req.method === "PUT" && path === "/api/parent/fructus" && Number(body.userId) === uid) return isParentUser(uid);
+  return false;
+}
+
 /** PIN eines Profils prüfen: eigene PIN oder die PIN irgendeines Elternteils (Generalschlüssel). */
 const pinOpens = (id: number, pin: string) => (hasOwnPin(id) && checkPin(pin, getSetting(pinKey(id)))) || checkParentPin(pin);
 

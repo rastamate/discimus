@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { db, dayStr, getSetting, setSetting } from "./db";
 import { parentGameInfo } from "./game";
 
@@ -98,7 +98,7 @@ export function goalFor(userId: number) {
   return { goal: goalOf(userId), weekXp: weeks[0]?.xp ?? 0, weekStart: weekStart() };
 }
 
-export function registerParent(app: FastifyInstance, userExists: (id: number) => boolean) {
+export function registerParent(app: FastifyInstance, userExists: (id: number) => boolean, selfEdit: (req: FastifyRequest) => boolean = () => false) {
   // Umstellung (01.01.2027): gemeinsame Eltern-PIN wird zur eigenen PIN aller Elternprofile ohne PIN
   const legacy = getSetting("parent_pin");
   if (legacy) {
@@ -107,9 +107,11 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
     db.prepare(`DELETE FROM settings WHERE key = 'parent_pin'`).run();
   }
 
-  app.addHook("onRequest", async (req, reply) => {
+  // preHandler statt onRequest: die Ausnahme fürs eigene Profil braucht den Body
+  app.addHook("preHandler", async (req, reply) => {
     const path = req.url.split("?")[0];
     if (!PROTECTED.some(([m, re]) => m === req.method && re.test(path))) return;
+    if (selfEdit(req)) return;
     if (!valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür braucht es die PIN eines Elternteils.", code: "parent" });
   });
 

@@ -62,7 +62,10 @@ function TopStats({ routeKey }: { routeKey: string }) {
     };
   }, [routeKey]);
   useEffect(() => {
-    api.users().then(setUsers).catch(() => {});
+    const loadUsers = () => api.users().then(setUsers).catch(() => {});
+    loadUsers();
+    window.addEventListener("adjuvo:users", loadUsers); // Profil gespeichert (Name, Farbe)
+    return () => window.removeEventListener("adjuvo:users", loadUsers);
   }, [routeKey]);
   const [unlockDone, setUnlockDone] = useState(0); // zuletzt weggeklickte Stufe (bis die Statistik neu geladen ist)
   const me = users.find((u) => u.id === userStore.get()) ?? users[0];

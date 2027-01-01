@@ -12,7 +12,7 @@ import { queueGrammar, resumeGrammar } from "./grammar";
 import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, setSlow, userVoices, LANGS, langOf as langOfVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
 import { weekendPause } from "./progress";
 import { registerParent, goalOf } from "./parent";
-import { registerProfiles, hasOwnPin, profileLocked, setOwnPin } from "./profiles";
+import { registerProfiles, hasOwnPin, profileLocked, setOwnPin, selfEdit } from "./profiles";
 import { registerGame, gameEnabled, parentGameInfo, stageXp, setStageXp, STAGE_MIN, STAGE_MAX } from "./game";
 import { SUBJECT_LIST, DEFAULT_ENABLED, subjectOrDefault as subjectConfigFor } from "../shared/subjects";
 import type { Card, Draft, GrammarItem, Overview, UnitDetail } from "../shared/types";
@@ -99,7 +99,7 @@ function todayPlan(uid: number, subject: string) {
 
 app.get("/health", async () => ({ ok: true }));
 
-registerParent(app, userExists); // Eltern-PIN, Wochenziel
+registerParent(app, userExists, selfEdit); // Eltern-PIN, Wochenziel; eigenes Profil ohne Freigabe (selfEdit)
 registerProfiles(app); // Profil-PIN
 registerGame(app, userOf); // Fructus (Belohnungsspiel)
 

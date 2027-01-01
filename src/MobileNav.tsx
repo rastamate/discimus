@@ -9,12 +9,12 @@ type Props = {
   subject: string;
   /** Aktuelle Seite innerhalb des Fachs, z. B. „new“ */
   page?: string;
-  where: "subject" | "stats" | "parent" | "settings" | "subjects";
+  where: "subject" | "stats" | "parent" | "subjects";
   routeKey: string;
 };
 
 /**
- * Untere Leiste auf dem Handy mit festen Plätzen (Logo, aktuelles Fach, Fächer-Menü, Fortschritt, Eltern, Einstellungen).
+ * Untere Leiste auf dem Handy mit festen Plätzen (Logo, aktuelles Fach, Fächer-Menü, Fortschritt, Eltern).
  * Alle Fächer liegen in einem Blatt, das von unten hochfährt – so sind sie auch bei 15 Fächern auf einmal sichtbar.
  */
 export function MobileNav({ enabled, subject, page, where, routeKey }: Props) {
@@ -59,9 +59,6 @@ export function MobileNav({ enabled, subject, page, where, routeKey }: Props) {
         </a>
         <a className={"tab icon" + (where === "parent" ? " active" : "")} href="#/parent" aria-label="Eltern-Bereich">
           <span className="badge" style={{ ["--c" as string]: "#8b6cf0" }}><Ic name="lock" size={18} /></span>
-        </a>
-        <a className={"tab icon" + (where === "settings" ? " active" : "")} href="#/settings" aria-label="Einstellungen">
-          <span className="badge" style={{ ["--c" as string]: "#857d6c" }}><Ic name="sliders" size={18} /></span>
         </a>
       </nav>
 

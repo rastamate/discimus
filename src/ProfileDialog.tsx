@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, userStore, type Settings, type User, type UserPatch } from "./api";
+import { api, switchProfile, userStore, type Settings, type User, type UserPatch } from "./api";
 import { Ic } from "./icons";
 import { confirmDialog } from "./Dialog";
 import { VoicePicker } from "./VoicePicker";
@@ -26,6 +26,7 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [hasPin, setHasPin] = useState(user?.hasPin ?? false);
   const isCurrent = !!user && userStore.get() === user.id;
 
   useEffect(() => {
@@ -58,10 +59,16 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
   }
 
   function useHere() {
+    if (user) switchProfile(user);
+  }
+
+  async function resetPin() {
     if (!user) return;
-    userStore.set(user.id);
-    localStorage.setItem("adjuvo.userDay", isoDate(new Date())); // bewusst gewählt: heute nicht nochmal fragen
-    location.reload();
+    if (!(await confirmDialog({ title: `PIN von ${user.name} zurücksetzen?`, message: "Die persönliche PIN wird entfernt. Das Profil kann danach eine neue PIN unter «Mein Profil» setzen.", confirmLabel: "Zurücksetzen", danger: true }))) return;
+    await api.resetProfilePin(user.id);
+    setHasPin(false);
+    setNote(`Die PIN von ${user.name} ist entfernt.`);
+    onSaved();
   }
 
   async function resetXp() {
@@ -129,7 +136,7 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
           </div>
           <p className="muted small">
             {isParent
-              ? "Elternteil: kein Wochenziel und nicht in der Kinder-Übersicht. Fructus läuft im Vorschau-Modus (ohne Runden, ohne Frucht-XP). Lernen geht normal."
+              ? "Elternteil: kein Wochenziel und nicht in der Kinder-Übersicht. Der Wechsel in dieses Profil braucht die Eltern-PIN (sobald eine gesetzt ist). Fructus läuft im Vorschau-Modus (ohne Runden, ohne Frucht-XP)."
               : "Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle 5000 Lern-XP."}
           </p>
         </section>
@@ -171,6 +178,14 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
             <span className="switch" />
           </label>
         </section>
+
+        {user && (
+          <section className="pdlg-sec">
+            <div className="pdlg-label">Profil-PIN</div>
+            <p className="muted small">{hasPin ? `${user.name} hat eine eigene PIN.` : `${user.name} hat keine eigene PIN.`} Setzen und ändern kann sie das Profil selbst unter «Mein Profil» (Namensknopf oben).</p>
+            {hasPin && <button type="button" className="btn small-btn danger" onClick={resetPin}><Ic name="refresh" size={15} /> PIN zurücksetzen</button>}
+          </section>
+        )}
 
         {user && (
           <section className="pdlg-sec pdlg-actions">

@@ -39,6 +39,7 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
               {u.id === current && <span className="tag accent">aktiv</span>}
               {u.isParent && <span className="tag">Elternteil</span>}
               {!u.gameEnabled && <span className="tag">Fructus aus</span>}
+              {u.hasPin && <span className="tag">PIN</span>}
             </span>
             <Ic name="pencil" size={16} />
           </button>
@@ -48,7 +49,7 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
           <strong className="profile-name">Neues Profil</strong>
         </button>
       </div>
-      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Kein Passwort nötig: Das Profil gilt für dieses Gerät, die Einheiten sind für alle gleich.</p>
+      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Die Einheiten sind für alle gleich. Jedes Profil kann unter «Mein Profil» (Namensknopf oben) eine eigene PIN setzen; Elternprofile sind mit der Eltern-PIN geschützt.</p>
       {editing && (
         <ProfileDialog user={editing === "new" ? null : editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={() => { load(); onChange?.(); }} />
       )}

@@ -43,7 +43,7 @@ export function PinSettings() {
     <div className="card toggle" style={{ marginBottom: "0.8rem" }}>
       <span>
         <strong>{has ? "Eltern-PIN ist aktiv" : "Keine Eltern-PIN gesetzt"}</strong>
-        <span className="muted small"> Schützt Fächer und weitere Einstellungen, das Löschen von Einheiten, nachträgliche Fristen, Profile und den Eltern-Bereich. Lernen, neue Einheiten, Stimme und Tempo sind ohne PIN möglich. Nach der Eingabe bleibt ein Gerät 15 Minuten entsperrt.</span>
+        <span className="muted small"> Schützt die Fächer, das Löschen von Einheiten, nachträgliche Fristen, die Profile, die Elternprofile und den Eltern-Bereich. Lernen, neue Einheiten, Stimme und Tempo sind ohne PIN möglich. Nach der Eingabe bleibt ein Gerät 15 Minuten entsperrt.</span>
         {msg && <span className="small" style={{ display: "block", marginTop: "0.3rem" }}>{msg}</span>}
       </span>
       <span className="row gap">

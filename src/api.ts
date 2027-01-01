@@ -20,7 +20,7 @@ export type GameResult = { stars: number; newBest: boolean; xp: number; roundOve
 export type ParentGame = { enabled: boolean; rounds: number; activeLevel: number | null; fruitXp: number; levelsDone: number; nextAt: number; learnXp: number };
 export type BonusCard = { id: number; subject: string; prompt: string; answer: string; options: string[] };
 
-export type User = { id: number; name: string; color: string; isParent: boolean; gameEnabled: boolean; game: ParentGame; goal: number; voices: Record<string, string>; slow: boolean };
+export type User = { id: number; name: string; color: string; isParent: boolean; hasPin: boolean; locked: boolean; gameEnabled: boolean; game: ParentGame; goal: number; voices: Record<string, string>; slow: boolean };
 export type UserPatch = Partial<Pick<User, "name" | "color" | "isParent" | "gameEnabled" | "goal" | "voices" | "slow">>;
 
 /** Aktives Profil dieses Geräts (kein Login: nur eine Auswahl, im Browser gemerkt). */
@@ -31,10 +31,58 @@ export const userStore = {
   },
   set: (id: number) => {
     const changed = localStorage.getItem("adjuvo.user") !== String(id);
+    if (profileStore.get()?.u !== id) profileStore.clear(); // Profil-Schlüssel gilt nur bis zum Wechsel
     localStorage.setItem("adjuvo.user", String(id));
     if (changed) window.dispatchEvent(new Event("adjuvo:settings")); // Stimmen/Tempo des Profils neu laden
   },
 };
+
+/** Profil-Schlüssel nach richtiger Profil-PIN (gilt, bis das Gerät das Profil wechselt). */
+export const profileStore = {
+  get: (): { u: number; k: string } | null => {
+    try {
+      return JSON.parse(localStorage.getItem("adjuvo.profileKey") ?? "null");
+    } catch {
+      return null;
+    }
+  },
+  set: (u: number, k: string) => (k ? localStorage.setItem("adjuvo.profileKey", JSON.stringify({ u, k })) : localStorage.removeItem("adjuvo.profileKey")),
+  clear: () => localStorage.removeItem("adjuvo.profileKey"),
+};
+
+async function unlockProfile(id: number, pin: string): Promise<string> {
+  const res = await fetch(`/api/users/${id}/unlock`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j?.error ?? `Fehler ${res.status}`);
+  return j.key ?? "";
+}
+
+/**
+ * Auf ein anderes Profil wechseln. Geschützte Profile (eigene PIN, Elternprofil mit Eltern-PIN) fragen nach der PIN.
+ * false = abgebrochen. Nach dem Wechsel lädt die Seite neu.
+ */
+export async function switchProfile(u: { id: number; name: string; locked: boolean; isParent: boolean }): Promise<boolean> {
+  localStorage.setItem("adjuvo.userDay", new Date().toLocaleDateString("sv")); // heute nicht nochmal fragen
+  if (u.id === userStore.get() && (!u.locked || profileStore.get()?.u === u.id)) return true;
+  let key = "";
+  if (u.locked) {
+    let msg = u.isParent ? `${u.name} ist ein Elternprofil. Bitte gib die Eltern-PIN oder die PIN von ${u.name} ein.` : `Bitte gib die PIN von ${u.name} ein.`;
+    for (;;) {
+      const pin = await promptDialog({ title: `Profil ${u.name}`, message: msg, placeholder: "PIN", confirmLabel: "Öffnen", secret: true });
+      if (pin === null) return false;
+      try {
+        key = await unlockProfile(u.id, pin);
+        break;
+      } catch (e) {
+        msg = (e as Error).message;
+      }
+    }
+  }
+  profileStore.set(u.id, key); // zuerst: userStore.set löst sofort Anfragen aus
+  userStore.set(u.id);
+  location.reload();
+  return true;
+}
 
 /** Entsperr-Token der Eltern-PIN (gilt serverseitig 15 Minuten ab letzter Benutzung). */
 export const parentStore = {
@@ -82,6 +130,8 @@ async function req<T>(url: string, init?: RequestInit, retried = false): Promise
   if (pt) headers.set("x-parent", pt);
   const uid = userStore.get();
   if (uid) headers.set("x-user", String(uid));
+  const pk = profileStore.get();
+  if (pk && pk.u === uid) headers.set("x-profile", pk.k);
   const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     let msg = `Fehler ${res.status}`;
@@ -90,6 +140,11 @@ async function req<T>(url: string, init?: RequestInit, retried = false): Promise
       if (j?.error) msg = j.error;
       // Nur für Eltern: PIN erfragen und die Anfrage einmal wiederholen
       if (res.status === 403 && j?.code === "parent" && !retried && (await askParentPin())) return req<T>(url, init, true);
+      // Geschütztes Profil ohne gültigen Schlüssel: Profilwahl zeigen
+      if (res.status === 401 && j?.code === "profile") {
+        if (profileStore.get()?.k === pk?.k) profileStore.clear(); // nur den mitgeschickten (ungültigen) Schlüssel verwerfen
+        window.dispatchEvent(new Event("adjuvo:who"));
+      }
     } catch {}
     throw new Error(msg);
   }
@@ -164,6 +219,12 @@ export const api = {
   renameUser: (id: number, name: string) => req<{ ok: true }>(`/api/users/${id}`, { ...json({ name }), method: "PUT" }),
   setParentFlag: (id: number, isParent: boolean) => req<{ ok: true }>(`/api/users/${id}`, { ...json({ isParent }), method: "PUT" }),
   updateUser: (id: number, patch: UserPatch) => req<{ ok: true }>(`/api/users/${id}`, { ...json(patch), method: "PUT" }),
+  setProfilePin: async (id: number, b: { old?: string; pin: string | null }) => {
+    const r = await req<{ key: string }>(`/api/users/${id}/pin`, { ...json(b), method: "PUT" });
+    if (id === userStore.get()) profileStore.set(id, r.key);
+    return r;
+  },
+  resetProfilePin: (id: number) => req<{ ok: true }>(`/api/users/${id}/pin`, { method: "DELETE" }),
   deleteUser: (id: number) => req<{ ok: true }>(`/api/users/${id}`, { method: "DELETE" }),
   settings: () => req<Settings>(`/api/settings`),
   saveSettings: (b: { voice?: string; slow?: boolean; weekendPause?: boolean; subjects?: string[]; books?: Record<string, string> }) => req<{ voice: string; slow: boolean; enabled: string[] }>(`/api/settings`, { ...json(b), method: "PUT" }),

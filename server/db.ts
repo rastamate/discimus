@@ -113,6 +113,11 @@ db.exec(`
     PRIMARY KEY (user_id, level)
   );
   -- Spielrunden: je 5000 Lern-XP Runden; laufende Runde = Level + Versuche
+  CREATE TABLE IF NOT EXISTS profile_tokens (
+    token TEXT PRIMARY KEY, -- sha256 des Profil-Schlüssels
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS game_credit (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     granted_stage INTEGER NOT NULL DEFAULT 0,

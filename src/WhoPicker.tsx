@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, userStore, type User } from "./api";
+import { api, switchProfile, userStore, type User } from "./api";
 import { Logo } from "./Logo";
 import { Ic } from "./icons";
 import { isoDate } from "./util";
@@ -47,20 +47,16 @@ export function WhoPicker() {
   if (!users) return null;
   const last = userStore.get();
 
-  const choose = (id: number) => {
-    localStorage.setItem(DAY_KEY, today());
-    if (id === last) {
-      setUsers(null); // gleiche Person: kein Neuladen nötig
-      return;
-    }
-    userStore.set(id);
-    location.reload(); // alles mit dem gewählten Profil neu laden
+  // Gleiches Profil mit gültigem Schlüssel: nur schliessen; sonst wechseln (geschützte Profile fragen nach der PIN)
+  const choose = async (u: User) => {
+    if (await switchProfile(u)) setUsers(null);
   };
 
   async function add() {
     if (!name.trim()) return;
     try {
-      choose((await api.addUser(name.trim())).id);
+      const u = await api.addUser(name.trim());
+      await switchProfile({ ...u, locked: false, isParent: false });
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -73,10 +69,11 @@ export function WhoPicker() {
         <h1>Wer lernt heute?</h1>
         <div className="who-list">
           {users.map((u) => (
-            <button key={u.id} className={"who-user" + (u.id === last ? " last" : "")} onClick={() => choose(u.id)}>
+            <button key={u.id} className={"who-user" + (u.id === last ? " last" : "")} onClick={() => choose(u)}>
               <span className="avatar big" style={{ ["--c" as string]: u.color }}>{u.name.charAt(0).toUpperCase()}</span>
               <strong>{u.name}</strong>
               {u.isParent ? <small>Elternteil</small> : u.id === last && <small>zuletzt</small>}
+              {u.locked && <small className="who-lock"><Ic name="lock" size={12} /> PIN</small>}
             </button>
           ))}
         </div>
@@ -85,7 +82,7 @@ export function WhoPicker() {
           <button className="btn small primary" type="submit" disabled={!name.trim()}><Ic name="plus" size={15} /> Los</button>
         </form>
         {err && <p className="error">{err}</p>}
-        <p className="muted small">Das fragt Discimus einmal am Tag. Wechseln kannst du jederzeit oben rechts beim Namen.</p>
+        <p className="muted small">Das fragt Discimus einmal am Tag. Wechseln kannst du jederzeit oben beim Namen. Profile mit Schloss brauchen eine PIN.</p>
       </div>
     </div>
   );

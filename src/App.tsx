@@ -4,7 +4,7 @@ import { Upload } from "./views/Upload";
 import { UnitView } from "./views/UnitView";
 import { Study } from "./views/Study";
 import { Mobile } from "./views/Mobile";
-import { Settings } from "./views/Settings";
+import { MyProfile } from "./MyProfile";
 import { Subjects } from "./views/Subjects";
 import { WhoPicker } from "./WhoPicker";
 import { DialogHost } from "./Dialog";
@@ -71,7 +71,7 @@ function TopStats({ routeKey }: { routeKey: string }) {
   return (
     <div className="topstats">
       {me && (
-        <a className="pill user-pill" href="#" onClick={(e) => { e.preventDefault(); window.dispatchEvent(new Event("adjuvo:who")); }} title="Profil wechseln">
+        <a className="pill user-pill" href="#" onClick={(e) => { e.preventDefault(); window.dispatchEvent(new Event("adjuvo:me")); }} title="Mein Profil: wechseln, Stimme, PIN">
           <span className="avatar sm" style={{ ["--c" as string]: me.color }}>{me.name.charAt(0).toUpperCase()}</span>
           <b>{me.name}</b>
         </a>
@@ -123,16 +123,21 @@ export function App() {
 
   if (subject === "m" && parts[1]) return <Mobile token={parts[1]} />;
 
-  const inSettings = subject === "settings";
+  const inSettings = subject === "settings"; // alte Adresse: öffnet „Mein Profil“
   const inStats = subject === "stats";
   const inParent = subject === "parent";
   const inFructus = subject === "fructus";
   const inSubjects = subject === "subjects";
   const activeSubject = inSettings || inStats || inParent || inFructus || inSubjects ? lastSubject() : subject;
 
+  useEffect(() => {
+    if (!inSettings) return;
+    location.replace(`#/${lastSubject()}`);
+    window.dispatchEvent(new Event("adjuvo:me"));
+  }, [inSettings]);
+
   let view;
-  if (inSettings) view = <Settings />;
-  else if (inSubjects) view = <Subjects />;
+  if (inSubjects) view = <Subjects />;
   else if (inParent) view = <ParentGate><Parent /></ParentGate>;
   else if (inStats) view = <Progress />;
   else if (inFructus) view = <Fructus key={key} level={parts[1] ? Number(parts[1]) : null} />;
@@ -156,6 +161,7 @@ export function App() {
   return (
     <div className="shell">
       <WhoPicker />
+      <MyProfile />
       <DialogHost />
       <Celebration />
       <nav className="side">
@@ -197,12 +203,8 @@ export function App() {
           <span className="badge" style={{ ["--c" as string]: "#8b6cf0" }}><Ic name="lock" size={18} /></span>
           <span className="label">Eltern-Bereich</span>
         </a>
-        <a className={"subject small-link" + (inSettings ? " active" : "")} href="#/settings">
-          <span className="badge" style={{ ["--c" as string]: "#857d6c" }}><Ic name="sliders" size={18} /></span>
-          <span className="label">Einstellungen</span>
-        </a>
       </nav>
-      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSubjects ? "subjects" : inSettings ? "settings" : inStats || inFructus ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
+      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSubjects ? "subjects" : inStats || inFructus ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
       <main className="main">
         <TopStats routeKey={key} />
         {view}

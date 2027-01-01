@@ -943,3 +943,13 @@ a.pill:hover { border-color: var(--accent); }
 .subj-grid.locked .book-input { background: transparent; }
 .sheet-manage { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.9rem; padding: 0.6rem; border-radius: 12px; border: 2px dashed var(--border); color: var(--muted); font-weight: 700; text-decoration: none; }
 .sheet-manage.on, .sheet-manage:hover { color: var(--accent); border-color: var(--accent); }
+
+/* Mein Profil */
+.me-switch { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.me-user { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.8rem 0.35rem 0.35rem; border-radius: 99px; border: 2px solid var(--border); background: var(--panel); font: inherit; font-weight: 700; color: var(--text); cursor: pointer; max-width: 100%; }
+.me-user:hover { border-color: var(--accent); }
+.me-user .avatar { width: 30px; height: 30px; font-size: 0.95rem; flex-shrink: 0; }
+.me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-user svg { color: var(--muted); flex-shrink: 0; }
+.me-foot { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.who-lock { display: inline-flex; align-items: center; gap: 0.2rem; }

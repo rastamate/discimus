@@ -2,6 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db, dayStr, getSetting, setSetting } from "./db";
 import { parentGameInfo } from "./game";
+import { dropParentProfileKeys } from "./profiles";
 
 /** Eltern-PIN: geschützte Bereiche brauchen einen gültigen Entsperr-Token (Header „x-parent“). Ohne gesetzte PIN ist alles offen. */
 const UNLOCK_MIN = 15;
@@ -16,18 +17,19 @@ let lockedUntil = 0;
 
 export const hasPin = () => !!getSetting("parent_pin");
 
-function hashPin(pin: string, salt = randomBytes(16).toString("hex")) {
+export function hashPin(pin: string, salt = randomBytes(16).toString("hex")) {
   return `${salt}:${scryptSync(pin, salt, 32).toString("hex")}`;
 }
-function checkPin(pin: string): boolean {
-  const [salt, hash] = (getSetting("parent_pin") ?? "").split(":");
+/** Prüft eine PIN gegen einen gespeicherten Hash (Standard: die Eltern-PIN). */
+export function checkPin(pin: string, stored = getSetting("parent_pin")): boolean {
+  const [salt, hash] = (stored ?? "").split(":");
   if (!salt || !hash) return false;
   const a = Buffer.from(hash, "hex");
   const b = scryptSync(pin, salt, 32);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function valid(token: unknown): boolean {
+export function valid(token: unknown): boolean {
   if (!hasPin()) return true;
   if (typeof token !== "string") return false;
   const exp = tokens.get(token);
@@ -53,6 +55,7 @@ const PROTECTED: [string, RegExp][] = [
   ["PUT", /^\/api\/parent\/pin$/],
   ["PUT", /^\/api\/parent\/fructus$/],
   ["DELETE", /^\/api\/parent\/pin$/],
+  ["DELETE", /^\/api\/users\/\d+\/pin$/], // Profil-PIN zurücksetzen (Eltern)
 ];
 
 /** Montag der Woche (ISO-Datum) zu einem Datum. */
@@ -138,6 +141,7 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
     const had = hasPin();
     setSetting("parent_pin", hashPin(pin));
     tokens.clear();
+    dropParentProfileKeys(); // Elternprofile: neue PIN gilt sofort
     const token = randomBytes(24).toString("base64url");
     tokens.set(token, Date.now() + UNLOCK_MIN * 60_000);
     return { token, changed: had };
@@ -146,6 +150,7 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
   app.delete("/api/parent/pin", async () => {
     db.prepare(`DELETE FROM settings WHERE key = 'parent_pin'`).run();
     tokens.clear();
+    dropParentProfileKeys();
     return { ok: true };
   });
 

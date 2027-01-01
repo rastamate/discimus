@@ -1,18 +1,32 @@
 version: 2
 updates:
-  # Pakete: wöchentlich nach neuen Versionen und Sicherheitskorrekturen suchen
+  # Pakete: einmal pro Woche ein gemeinsamer PR für Patch- und Minor-Updates.
+  # Sicherheitskorrekturen kommen weiterhin sofort als eigener PR.
   - package-ecosystem: npm
     directory: "/"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-  # GitHub-Aktionen in den Workflows
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+  # GitHub-Aktionen in den Workflows, ebenfalls gebündelt
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
-  # Basis-Images im Dockerfile
+    groups:
+      actions:
+        update-types: ["minor", "patch"]
+  # Basis-Images im Dockerfile: Node bleibt bei der LTS-Hauptversion (derzeit 22),
+  # ein Wechsel auf eine neue LTS wird bewusst und mit eigenem Test gemacht.
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "debian"
+        update-types: ["version-update:semver-major"]

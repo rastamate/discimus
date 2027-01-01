@@ -67,52 +67,9 @@ export function Settings() {
       <header className="page-head">
         <div>
           <h1>Einstellungen</h1>
-          <p className="muted">Stimme und Tempo darf jeder einstellen, alles Weitere ist für Eltern.</p>
+          <p className="muted">Fächer, Stimme und Tempo darf jeder einstellen. Profile, PIN und Fortschritt sind für Eltern.</p>
         </div>
       </header>
-
-      <h2>Stimme{me ? ` für ${me.name}` : ""}</h2>
-      <p className="muted small">Gilt für das aktive Profil. Für andere Profile unter «Profile» (Eltern).</p>
-      {s.ttsPending > 0 && (
-        <p className="muted small tts-pending">Sprachausgabe wird vorbereitet: noch {s.ttsPending} Texte. Bis dahin dauert das erste Abspielen etwas länger.</p>
-      )}
-      <VoicePicker voices={s.voices} samples={s.samples} value={s.current} slow={s.slow} onPick={(_lang, id) => save({ voice: id })} />
-
-      <h2>Tempo</h2>
-      <label className="card toggle">
-        <span>
-          <strong>Langsamer sprechen</strong>
-          <span className="muted small"> Hilfreich zum Heraushören einzelner Wörter.</span>
-        </span>
-        <input type="checkbox" checked={s.slow} onChange={(e) => save({ slow: e.target.checked })} />
-        <span className="switch" />
-      </label>
-    
-      <h2>Weitere Einstellungen</h2>
-      <ParentGate inline>
-      <h2>Profile</h2>
-      <div className="profile-list">
-        {users.map((u) => (
-          <button key={u.id} className={"card profile-row" + (u.id === current ? " active" : "")} onClick={() => setEditing(u)}>
-            <span className="avatar" style={{ ["--c" as string]: u.color }}>{u.name.charAt(0).toUpperCase()}</span>
-            <strong className="profile-name">{u.name}</strong>
-            <span className="profile-tags">
-              {u.id === current && <span className="tag accent">aktiv</span>}
-              {u.isParent && <span className="tag">Elternteil</span>}
-              {!u.gameEnabled && <span className="tag">Fructus aus</span>}
-            </span>
-            <Ic name="pencil" size={16} />
-          </button>
-        ))}
-        <button className="card profile-row add" onClick={() => setEditing("new")}>
-          <span className="avatar add"><Ic name="plus" size={18} /></span>
-          <strong className="profile-name">Neues Profil</strong>
-        </button>
-      </div>
-      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Kein Passwort nötig: Das Profil gilt für dieses Gerät, die Einheiten sind für alle gleich.</p>
-      {editing && (
-        <ProfileDialog user={editing === "new" ? null : editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={() => { loadUsers(); api.settings().then(setS).catch(() => {}); }} />
-      )}
 
       <h2>Fächer</h2>
       <p className="muted small">Gewählte Fächer erscheinen links in der Seitenleiste. Es sind alle Fachbereiche des Lehrplans 21 für die 7. Klasse. Bereits angelegte Einheiten gehen beim Abwählen nicht verloren.</p>
@@ -140,6 +97,49 @@ export function Settings() {
         })}
       </div>
       <p className="muted small">Das Lehrmittel ist nur ein Hinweis für die Analyse der Fotos. Die App funktioniert mit jedem Buch gleich.</p>
+
+      <h2>Stimme{me ? ` für ${me.name}` : ""}</h2>
+      <p className="muted small">Gilt für das aktive Profil. Für andere Profile unter «Profile» (Eltern).</p>
+      {s.ttsPending > 0 && (
+        <p className="muted small tts-pending">Sprachausgabe wird vorbereitet: noch {s.ttsPending} Texte. Bis dahin dauert das erste Abspielen etwas länger.</p>
+      )}
+      <VoicePicker voices={s.voices} samples={s.samples} value={s.current} slow={s.slow} onPick={(_lang, id) => save({ voice: id })} />
+
+      <h2>Tempo</h2>
+      <label className="card toggle">
+        <span>
+          <strong>Langsamer sprechen</strong>
+          <span className="muted small"> Hilfreich zum Heraushören einzelner Wörter.</span>
+        </span>
+        <input type="checkbox" checked={s.slow} onChange={(e) => save({ slow: e.target.checked })} />
+        <span className="switch" />
+      </label>
+    
+      <h2>Eltern-Einstellungen</h2>
+      <ParentGate inline>
+      <h2>Profile</h2>
+      <div className="profile-list">
+        {users.map((u) => (
+          <button key={u.id} className={"card profile-row" + (u.id === current ? " active" : "")} onClick={() => setEditing(u)}>
+            <span className="avatar" style={{ ["--c" as string]: u.color }}>{u.name.charAt(0).toUpperCase()}</span>
+            <strong className="profile-name">{u.name}</strong>
+            <span className="profile-tags">
+              {u.id === current && <span className="tag accent">aktiv</span>}
+              {u.isParent && <span className="tag">Elternteil</span>}
+              {!u.gameEnabled && <span className="tag">Fructus aus</span>}
+            </span>
+            <Ic name="pencil" size={16} />
+          </button>
+        ))}
+        <button className="card profile-row add" onClick={() => setEditing("new")}>
+          <span className="avatar add"><Ic name="plus" size={18} /></span>
+          <strong className="profile-name">Neues Profil</strong>
+        </button>
+      </div>
+      <p className="muted small">Antippen öffnet alle Einstellungen des Profils: Name, Farbe, Rolle, Stimmen, Fructus und Wochenziel. Kein Passwort nötig: Das Profil gilt für dieses Gerät, die Einheiten sind für alle gleich.</p>
+      {editing && (
+        <ProfileDialog user={editing === "new" ? null : editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={() => { loadUsers(); api.settings().then(setS).catch(() => {}); }} />
+      )}
 
       <h2>Eltern-PIN</h2>
       <PinSettings />

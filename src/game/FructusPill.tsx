@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Stars } from "../Celebration";
 import { Fruit } from "./Fruit";
-import { ATTEMPTS_PER_ROUND, GAME_STAGE_XP } from "../../shared/game-levels";
+import { ATTEMPTS_PER_ROUND } from "../../shared/game-levels";
 import type { GameSummary } from "../../shared/types";
 
 const fmt = (n: number) => n.toLocaleString("de-CH");
@@ -111,7 +111,7 @@ export function FructusPreview({ game, onClose }: { game: GameSummary; onClose: 
   );
 }
 
-/** Grosses Popup, wenn eine neue 5000er-Stufe erreicht ist (neue Runden). Einmal pro Stufe. */
+/** Grosses Popup, wenn eine neue Stufe erreicht ist (neue Runden). Einmal pro Stufe. */
 export function GameUnlock({ game, onDone, demo }: { game: GameSummary; onDone: () => void; demo?: boolean }) {
   const close = (play: boolean) => {
     if (!demo) api.gameSeen().catch(() => {});
@@ -121,8 +121,8 @@ export function GameUnlock({ game, onDone, demo }: { game: GameSummary; onDone: 
   const first = game.first;
   const title = first ? "Fructus ist frei!" : "Neue Spielrunden!";
   const text = first
-    ? `Du hast ${fmt(Math.max(GAME_STAGE_XP, game.stage * GAME_STAGE_XP))} Lern-XP gesammelt. Als Belohnung wartet ein Früchte-Spiel.`
-    : `${fmt(game.stage * GAME_STAGE_XP)} Lern-XP geschafft. Zeit für eine Spielpause!`;
+    ? `Du hast ${fmt(Math.max(game.stageXp, game.stage * game.stageXp))} Lern-XP gesammelt. Als Belohnung wartet ein Früchte-Spiel.`
+    : `${fmt(game.stage * game.stageXp)} Lern-XP geschafft. Zeit für eine Spielpause!`;
   const rounds = game.rounds + (game.activeLevel ? 1 : 0);
   return (
     <div className="cele-backdrop" role="dialog" aria-label={title}>

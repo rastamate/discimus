@@ -13,7 +13,7 @@ import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVo
 import { weekendPause } from "./progress";
 import { registerParent, goalOf } from "./parent";
 import { registerProfiles, hasOwnPin, profileLocked, setOwnPin } from "./profiles";
-import { registerGame, gameEnabled, parentGameInfo } from "./game";
+import { registerGame, gameEnabled, parentGameInfo, stageXp, setStageXp, STAGE_MIN, STAGE_MAX } from "./game";
 import { SUBJECT_LIST, DEFAULT_ENABLED, subjectOrDefault as subjectConfigFor } from "../shared/subjects";
 import type { Card, Draft, GrammarItem, Overview, UnitDetail } from "../shared/types";
 
@@ -139,7 +139,7 @@ app.put("/api/users/:id", async (req, reply) => {
   if (name !== undefined && !name) return reply.code(400).send({ error: "Bitte einen Namen eingeben." });
   if (b.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(b.color))) return reply.code(400).send({ error: "Ungültige Farbe." });
   const goal = b.goal !== undefined ? Math.round(Number(b.goal)) : undefined;
-  if (goal !== undefined && (!Number.isFinite(goal) || goal < 0 || goal > 20000)) return reply.code(400).send({ error: "Ungültiges Ziel (0 bis 20000 XP)." });
+  if (goal !== undefined && (!Number.isFinite(goal) || goal < 0 || goal > 30000)) return reply.code(400).send({ error: "Ungültiges Ziel (0 bis 30000 XP)." });
   if (b.pin !== undefined && !/^\d{4,8}$/.test(String(b.pin))) return reply.code(400).send({ error: "Die PIN besteht aus 4 bis 8 Ziffern." });
   const willBeParent = b.isParent ?? !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(id) as { is_parent: number }).is_parent;
   if (willBeParent && b.pin === undefined && !hasOwnPin(id)) return reply.code(400).send({ error: "Elternprofile brauchen eine PIN.", code: "needPin" });
@@ -516,6 +516,7 @@ app.get("/api/settings", async (req) => ({
   current: Object.fromEntries(LANGS.map((l) => [l, currentVoice(l, userOf(req))])),
   slow: currentSlow(userOf(req)),
   weekendPause: weekendPause(),
+  gameStageXp: stageXp(),
   samples: SAMPLES,
   enabled: enabledSubjects(),
   books: bookSettings(),
@@ -524,7 +525,12 @@ app.get("/api/settings", async (req) => ({
 }));
 
 app.put("/api/settings", async (req, reply) => {
-  const b = req.body as { voice?: string; slow?: boolean; subjects?: string[]; books?: Record<string, string>; weekendPause?: boolean };
+  const b = req.body as { voice?: string; slow?: boolean; subjects?: string[]; books?: Record<string, string>; weekendPause?: boolean; gameStageXp?: number };
+  if (b.gameStageXp !== undefined) {
+    const v = Math.round(Number(b.gameStageXp));
+    if (!Number.isFinite(v) || v < STAGE_MIN || v > STAGE_MAX) return reply.code(400).send({ error: `Spielstufe: ${STAGE_MIN} bis ${STAGE_MAX} Lern-XP.` });
+    if (v !== stageXp()) setStageXp(v);
+  }
   if (b.weekendPause !== undefined) setSetting("weekend_pause", b.weekendPause ? "1" : "0");
   if (Array.isArray(b.subjects)) {
     const ids = b.subjects.filter((x) => SUBJECTS.has(x));

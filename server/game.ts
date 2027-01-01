@@ -17,9 +17,55 @@ export const fruitXp = (userId: number) => sum(`SELECT COALESCE(SUM(xp),0) AS n 
 /** Pro Profil ausschaltbar (Profil-Einstellungen). Standard: an. */
 export const gameEnabled = (userId: number) => getSetting(`game_off_${userId}`) !== "1";
 
-/** Elternprofile spielen im Vorschau-Modus: ohne Runden, alle Levels der ersten Welten offen, keine Frucht-XP. */
+/** Lern-XP pro Stufe (Eltern-Bereich), Standard GAME_STAGE_XP. */
+export const STAGE_MIN = 3000;
+export const STAGE_MAX = 20000;
+export const stageXp = () => {
+  const v = Number(getSetting("game_stage_xp"));
+  return Number.isFinite(v) && v >= STAGE_MIN && v <= STAGE_MAX ? v : GAME_STAGE_XP;
+};
+/**
+ * Stufengrösse ändern, ohne rückwirkend Runden auszulösen: Guthaben und gezeigte Stufe
+ * aller Profile werden auf die Stufe nach neuer Grösse gesetzt.
+ */
+export function setStageXp(v: number) {
+  setSetting("game_stage_xp", String(v));
+  for (const { id } of db.prepare(`SELECT id FROM users`).all() as { id: number }[]) {
+    const stage = Math.floor(learnXp(id) / v);
+    db.prepare(`UPDATE game_credit SET granted_stage = ? WHERE user_id = ?`).run(stage, id);
+    db.prepare(`UPDATE game_seen SET stage = ? WHERE user_id = ?`).run(stage, id);
+  }
+}
+
+const isParentUser = (userId: number) => !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(userId) as { is_parent: number } | undefined)?.is_parent;
+/** Elternprofil spielt „live“ wie ein Kind (Runden, Frucht-XP). Standard: Vorschau. */
+export const isLive = (userId: number) => getSetting(`game_live_${userId}`) === "1";
+
+/** Elternprofile spielen (ohne Live) im Vorschau-Modus: ohne Runden, alle benannten Welten offen, keine Frucht-XP, eigener Spielstand. */
 export const PREVIEW_WORLDS = 13; // alle benannten Welten (Landschaften ansehen)
-export const isPreview = (userId: number) => !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(userId) as { is_parent: number } | undefined)?.is_parent;
+export const isPreview = (userId: number) => isParentUser(userId) && !isLive(userId);
+const table = (preview: boolean) => (preview ? "game_preview" : "game_progress");
+
+/** Einmalig: Sterne, die Eltern bisher in der Vorschau gespielt haben, in den Vorschau-Stand verschieben. */
+function splitPreviewProgress() {
+  if (getSetting("game_preview_split") === "1") return;
+  const parents = `SELECT id FROM users WHERE is_parent = 1`;
+  db.exec(`INSERT OR IGNORE INTO game_preview (user_id, level, stars, best_score, plays, ts)
+    SELECT user_id, level, stars, best_score, plays, ts FROM game_progress WHERE user_id IN (${parents})`);
+  db.exec(`DELETE FROM game_progress WHERE user_id IN (${parents})`);
+  setSetting("game_preview_split", "1");
+}
+
+/** Elternprofil zwischen Vorschau und Live umschalten. Beim ersten Live-Start: Willkommens-Runden ab der aktuellen Stufe. */
+export function setLive(userId: number, live: boolean) {
+  if (live && getSetting(`game_live_welcomed_${userId}`) !== "1") {
+    const { stage } = credit(userId);
+    db.prepare(`UPDATE game_credit SET granted_stage = ?, rounds = ?, active_level = NULL, attempts = 0 WHERE user_id = ?`).run(stage, WELCOME_ROUNDS, userId);
+    db.prepare(`INSERT INTO game_seen (user_id, stage) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET stage = excluded.stage`).run(userId, stage);
+    setSetting(`game_live_welcomed_${userId}`, "1");
+  }
+  setSetting(`game_live_${userId}`, live ? "1" : "0");
+}
 
 type Credit = { granted: number; rounds: number; active: number | null; attempts: number };
 
@@ -30,7 +76,7 @@ type Credit = { granted: number; rounds: number; active: number | null; attempts
  */
 function credit(userId: number): Credit & { stage: number; learn: number } {
   const learn = learnXp(userId);
-  const stage = Math.floor(learn / GAME_STAGE_XP);
+  const stage = Math.floor(learn / stageXp());
   let c = db.prepare(`SELECT granted_stage AS granted, rounds, active_level AS active, attempts FROM game_credit WHERE user_id = ?`).get(userId) as Credit | undefined;
   if (!c) {
     c = { granted: stage, rounds: stage >= 1 && gameEnabled(userId) ? WELCOME_ROUNDS : 0, active: null, attempts: 0 };
@@ -49,8 +95,8 @@ const saveCredit = (userId: number, c: Pick<Credit, "rounds" | "active" | "attem
 
 const seenStage = (userId: number) => (db.prepare(`SELECT stage FROM game_seen WHERE user_id = ?`).get(userId) as { stage: number } | undefined)?.stage;
 
-function progressOf(userId: number): Map<number, { stars: number; best: number }> {
-  const rows = db.prepare(`SELECT level, stars, best_score AS best FROM game_progress WHERE user_id = ?`).all(userId) as { level: number; stars: number; best: number }[];
+function progressOf(userId: number, preview = isPreview(userId)): Map<number, { stars: number; best: number }> {
+  const rows = db.prepare(`SELECT level, stars, best_score AS best FROM ${table(preview)} WHERE user_id = ?`).all(userId) as { level: number; stars: number; best: number }[];
   return new Map(rows.map((r) => [r.level, { stars: r.stars, best: r.best }]));
 }
 
@@ -60,22 +106,25 @@ const reached = (level: number, prog: Map<number, { stars: number }>, preview = 
 
 export function gameSummary(userId: number): GameSummary {
   const c = credit(userId);
-  const prog = progressOf(userId);
+  const preview = isPreview(userId);
+  const prog = progressOf(userId, preview);
   const enabled = gameEnabled(userId);
   const seen = seenStage(userId);
+  const size = stageXp();
   return {
     enabled,
-    preview: isPreview(userId),
+    preview,
+    parent: isParentUser(userId),
     stage: c.stage,
     learnXp: c.learn,
-    nextAt: (c.stage + 1) * GAME_STAGE_XP,
-    stageXp: GAME_STAGE_XP,
+    nextAt: (c.stage + 1) * size,
+    stageXp: size,
     roundsPerStage: ROUNDS_PER_STAGE,
     rounds: c.rounds,
     activeLevel: c.active,
     attemptsLeft: c.active ? ATTEMPTS_PER_ROUND - c.attempts : 0,
     fruitXp: fruitXp(userId),
-    unseen: enabled && !isPreview(userId) && c.stage >= 1 && c.stage > (seen ?? 0) ? c.stage : 0,
+    unseen: enabled && !preview && c.stage >= 1 && c.stage > (seen ?? 0) ? c.stage : 0,
     first: seen === undefined,
     levelsDone: [...prog.values()].filter((p) => p.stars > 0).length,
     stars: [...prog.values()].reduce((n, p) => n + p.stars, 0),
@@ -83,18 +132,27 @@ export function gameSummary(userId: number): GameSummary {
 }
 
 export function resetGame(userId: number) {
-  for (const t of ["game_progress", "game_seen", "game_credit"]) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
+  for (const t of ["game_progress", "game_preview", "game_seen", "game_credit"]) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 }
 
 type UserOf = (req: FastifyRequest) => number;
 
 export function registerGame(app: FastifyInstance, userOf: UserOf) {
   const off = { error: "Fructus ist für dieses Profil ausgeschaltet.", code: "game_off" };
+  splitPreviewProgress();
+
+  /** Elternprofil wählt selbst Vorschau oder Live (das Profil ist mit der eigenen PIN geöffnet). */
+  app.put("/api/game/mode", async (req, reply) => {
+    const uid = userOf(req);
+    if (!isParentUser(uid)) return reply.code(403).send({ error: "Nur Elternprofile können den Modus wählen." });
+    setLive(uid, !!(req.body as { live?: boolean } | null)?.live);
+    return gameSummary(uid);
+  });
 
   app.get("/api/game", async (req) => {
     const uid = userOf(req);
     const s = gameSummary(uid);
-    const prog = progressOf(uid);
+    const prog = progressOf(uid, s.preview);
     // Welten bis zur Front (erstes nicht geschafftes Level) plus eine als Ausblick
     let front = 1;
     while (reached(front + 1, prog) && front < 10000) front++;
@@ -127,7 +185,7 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
     if (!gameEnabled(uid)) return reply.code(403).send(off);
     const level = Number((req.body as { level?: number } | null)?.level);
     const preview = isPreview(uid);
-    if (!reached(level, progressOf(uid), preview)) return reply.code(400).send({ error: "Dieses Level ist noch gesperrt." });
+    if (!reached(level, progressOf(uid, preview), preview)) return reply.code(400).send({ error: "Dieses Level ist noch gesperrt." });
     if (preview) return { attempt: 1, attemptsLeft: ATTEMPTS_PER_ROUND, rounds: 0, preview: true }; // Vorschau: keine Runden
     const c = credit(uid);
     if (c.active === level) {
@@ -154,17 +212,17 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
     const lv = levelById(level);
     const preview = isPreview(uid);
     const c = credit(uid);
-    if (!lv || (preview ? !reached(level, progressOf(uid), true) : c.active !== level)) return reply.code(400).send({ error: "Für dieses Level läuft keine Runde." });
+    if (!lv || (preview ? !reached(level, progressOf(uid, true), true) : c.active !== level)) return reply.code(400).send({ error: "Für dieses Level läuft keine Runde." });
     const won = !!b.goalMet;
     const done = preview || won || c.attempts >= ATTEMPTS_PER_ROUND;
     if (done && !preview) saveCredit(uid, { rounds: c.rounds, active: null, attempts: 0 });
     if (!won) return { stars: 0, newBest: false, xp: 0, roundOver: !preview && done, attemptsLeft: preview ? ATTEMPTS_PER_ROUND : done ? 0 : ATTEMPTS_PER_ROUND - c.attempts, rounds: c.rounds, preview };
     const score = Math.max(0, Math.min(100000, Math.round(Number(b.score) || 0)));
     const stars = starsFor(lv, score, true);
-    const before = progressOf(uid).get(level)?.stars ?? 0;
+    const before = progressOf(uid, preview).get(level)?.stars ?? 0;
     const xp = preview ? 0 : Math.max(0, XP_FOR_STARS[stars] - XP_FOR_STARS[before]); // Vorschau: keine Frucht-XP
     db.prepare(
-      `INSERT INTO game_progress (user_id, level, stars, best_score, plays) VALUES (?, ?, ?, ?, 1)
+      `INSERT INTO ${table(preview)} (user_id, level, stars, best_score, plays) VALUES (?, ?, ?, ?, 1)
        ON CONFLICT(user_id, level) DO UPDATE SET plays = plays + 1, ts = datetime('now'),
          stars = MAX(stars, excluded.stars), best_score = MAX(best_score, excluded.best_score)`,
     ).run(uid, level, stars, score);
@@ -189,12 +247,16 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
 
   /** Elternbereich (PIN): Fructus pro Profil ein/aus, Runden schenken. */
   app.put("/api/parent/fructus", async (req, reply) => {
-    const b = (req.body ?? {}) as { userId?: number; enabled?: boolean; gift?: number };
+    const b = (req.body ?? {}) as { userId?: number; enabled?: boolean; gift?: number; live?: boolean };
     const uid = Number(b.userId);
     if (!db.prepare(`SELECT 1 FROM users WHERE id = ?`).get(uid)) return reply.code(400).send({ error: "Unbekanntes Profil." });
     if (b.enabled !== undefined) {
       credit(uid); // Stufe vor dem Umschalten nachführen (Runden der Pause verfallen)
       setSetting(`game_off_${uid}`, b.enabled ? "0" : "1");
+    }
+    if (b.live !== undefined) {
+      if (!isParentUser(uid)) return reply.code(400).send({ error: "Live/Vorschau gibt es nur für Elternprofile." });
+      setLive(uid, !!b.live);
     }
     const gift = Math.round(Number(b.gift) || 0);
     if (gift) {
@@ -208,5 +270,5 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
 /** Kurzinfo für den Elternbereich. */
 export function parentGameInfo(userId: number) {
   const s = gameSummary(userId);
-  return { enabled: s.enabled, rounds: s.rounds, activeLevel: s.activeLevel, fruitXp: s.fruitXp, levelsDone: s.levelsDone, nextAt: s.nextAt, learnXp: s.learnXp };
+  return { enabled: s.enabled, live: s.parent && !s.preview, stageXp: s.stageXp, rounds: s.rounds, activeLevel: s.activeLevel, fruitXp: s.fruitXp, levelsDone: s.levelsDone, nextAt: s.nextAt, learnXp: s.learnXp };
 }

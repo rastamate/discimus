@@ -6,6 +6,7 @@ export type Settings = {
   current: Record<string, string>;
   slow: boolean;
   weekendPause: boolean;
+  gameStageXp: number;
   samples: Record<string, string>;
   ttsPending: number;
   enabled: string[];
@@ -17,7 +18,7 @@ export type GameState = GameSummary & {
   worlds: { world: number; name: string; levels: { id: number; stars: number; best: number; reached: boolean }[] }[];
 };
 export type GameResult = { stars: number; newBest: boolean; xp: number; roundOver: boolean; attemptsLeft: number; rounds: number; preview?: boolean };
-export type ParentGame = { enabled: boolean; rounds: number; activeLevel: number | null; fruitXp: number; levelsDone: number; nextAt: number; learnXp: number };
+export type ParentGame = { enabled: boolean; live: boolean; stageXp: number; rounds: number; activeLevel: number | null; fruitXp: number; levelsDone: number; nextAt: number; learnXp: number };
 export type BonusCard = { id: number; subject: string; prompt: string; answer: string; options: string[] };
 
 export type User = { id: number; name: string; color: string; isParent: boolean; hasPin: boolean; locked: boolean; gameEnabled: boolean; game: ParentGame; goal: number; voices: Record<string, string>; slow: boolean };
@@ -217,7 +218,7 @@ export const api = {
   resetProfilePin: (id: number) => req<{ ok: true }>(`/api/users/${id}/pin`, { method: "DELETE" }),
   deleteUser: (id: number) => req<{ ok: true }>(`/api/users/${id}`, { method: "DELETE" }),
   settings: () => req<Settings>(`/api/settings`),
-  saveSettings: (b: { voice?: string; slow?: boolean; weekendPause?: boolean; subjects?: string[]; books?: Record<string, string> }) => req<{ voice: string; slow: boolean; enabled: string[] }>(`/api/settings`, { ...json(b), method: "PUT" }),
+  saveSettings: (b: { voice?: string; slow?: boolean; weekendPause?: boolean; gameStageXp?: number; subjects?: string[]; books?: Record<string, string> }) => req<{ voice: string; slow: boolean; enabled: string[] }>(`/api/settings`, { ...json(b), method: "PUT" }),
   pair: (s: string) => req<{ token: string; expires: number; base: string | null }>(`/api/subjects/${s}/pair`, { method: "POST" }),
   pairInfo: (t: string) => req<{ subject: string; expires: number; count: number }>(`/api/pair/${t}`),
   pairPhotos: (t: string) => req<{ id: number }[]>(`/api/pair/${t}/photos`),
@@ -238,7 +239,8 @@ export const api = {
     return r;
   },
   bonusCard: () => req<BonusCard>(`/api/game/bonus-card`),
-  setFructus: (b: { userId: number; enabled?: boolean; gift?: number }) => req<ParentGame>(`/api/parent/fructus`, { ...json(b), method: "PUT" }),
+  gameMode: (live: boolean) => req<GameState>(`/api/game/mode`, { ...json({ live }), method: "PUT" }),
+  setFructus: (b: { userId: number; enabled?: boolean; gift?: number; live?: boolean }) => req<ParentGame>(`/api/parent/fructus`, { ...json(b), method: "PUT" }),
   session: (s: string, b: { mode: string; unitId?: number | null; total: number; correct: number; xp: number }) =>
     req<{ bonus: number }>(`/api/subjects/${s}/sessions`, json(b)),
 };

@@ -7,7 +7,8 @@ import { isoDate } from "./util";
 
 const COLORS = ["#ef5a33", "#d9488f", "#8b6cf0", "#4f9dff", "#14a394", "#5cc22e", "#e0a100", "#2d2a36"];
 export const gameLine = (r: number, l: number, xp: number) => `${r} ${r === 1 ? "Runde" : "Runden"} · ${l} ${l === 1 ? "Level" : "Levels"} · ${xp} Frucht-XP`;
-const GOALS = [0, 500, 1000, 1500, 2000, 2500, 3000];
+const GOALS = [0, 3000, 4000, 5000, 6000, 8000, 10000];
+const GOAL_MAX = 30000;
 
 /**
  * Alles, was zu einem Profil gehört, an einem Ort: Name, Farbe, Rolle, Stimmen und Tempo, Fructus, Wochenziel,
@@ -20,6 +21,9 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
   const [isParent, setIsParent] = useState(user?.isParent ?? false);
   const [gameEnabled, setGameEnabled] = useState(user?.gameEnabled ?? true);
   const [goal, setGoal] = useState(user?.goal ?? 0);
+  // eigenes Ziel als Text: das Feld darf beim Tippen nicht leer springen, wenn die Zahl eine Vorgabe trifft
+  const [goalText, setGoalText] = useState(user && !GOALS.includes(user.goal) ? String(user.goal) : "");
+  const [live, setLive] = useState(user?.game.live ?? false);
   const [voices, setVoices] = useState<Record<string, string>>(user?.voices ?? {});
   const [slow, setSlow] = useState(user?.slow ?? false);
   const [rounds, setRounds] = useState(user?.game.rounds ?? 0);
@@ -118,6 +122,19 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
     }
   }
 
+  async function changeMode(on: boolean) {
+    if (!user) return;
+    try {
+      const r = await api.setFructus({ userId: user.id, live: on });
+      setLive(r.live);
+      setRounds(r.rounds);
+      setNote(on ? `${user.name} spielt Fructus jetzt live (mit Runden).` : `${user.name} spielt Fructus wieder als Vorschau.`);
+      window.dispatchEvent(new Event("adjuvo:fruit"));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
   async function gift() {
     if (!user) return;
     const r = await api.setFructus({ userId: user.id, gift: 2 });
@@ -157,8 +174,8 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
           </div>
           <p className="muted small">
             {isParent
-              ? "Elternteil: braucht eine eigene PIN. Diese PIN öffnet den Eltern-Bereich, die Fächer und jedes Profil. Kein Wochenziel; Fructus läuft im Vorschau-Modus (ohne Runden, ohne Frucht-XP)."
-              : "Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle 5000 Lern-XP."}
+              ? "Elternteil: braucht eine eigene PIN. Diese PIN öffnet den Eltern-Bereich, die Fächer und jedes Profil. Kein Wochenziel; Fructus wahlweise als Vorschau (alles offen, ohne Runden) oder live wie ein Kind."
+              : `Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle ${(user?.game.stageXp ?? 5000).toLocaleString("de-CH")} Lern-XP (einstellbar im Eltern-Bereich).`}
           </p>
           {needPin && (
             <div className="pin-pair">
@@ -173,12 +190,16 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
             <div className="pdlg-label">Wochenziel</div>
             <div className="chips">
               {GOALS.map((g) => (
-                <button key={g} type="button" className={"chip pick" + (goal === g ? " on" : "")} onClick={() => setGoal(g)}>{g === 0 ? "kein Ziel" : g}</button>
+                <button key={g} type="button" className={"chip pick" + (goal === g && !goalText ? " on" : "")} onClick={() => (setGoal(g), setGoalText(""))}>{g === 0 ? "kein Ziel" : g}</button>
               ))}
-              <input className="goal-input" type="number" min={0} max={20000} step={50} placeholder="eigenes" value={GOALS.includes(goal) ? "" : goal}
-                onChange={(e) => setGoal(Math.max(0, Math.min(20000, Number(e.target.value) || 0)))} />
+              <input className={"goal-input" + (goalText ? " on" : "")} type="text" inputMode="numeric" maxLength={5} placeholder="eigenes" value={goalText} aria-label="Eigenes Wochenziel"
+                onChange={(e) => {
+                  const t = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+                  setGoalText(t);
+                  setGoal(t ? Math.min(GOAL_MAX, Number(t)) : 0);
+                }} />
             </div>
-            <p className="muted small">XP pro Woche (Montag bis Sonntag). Serien-Boni und Frucht-XP zählen nicht.</p>
+            <p className="muted small">XP pro Woche (Montag bis Sonntag), eigenes Ziel bis {GOAL_MAX.toLocaleString("de-CH")}. Serien-Boni und Frucht-XP zählen nicht.</p>
           </section>
         )}
 
@@ -186,12 +207,18 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved }: { user: Use
           <label className="toggle">
             <span>
               <strong>Fructus</strong> (Belohnungsspiel)
-              <span className="muted small"> {gameEnabled ? (isParent ? "Vorschau-Modus" : user ? gameLine(rounds + (user.game.activeLevel ? 1 : 0), user.game.levelsDone, user.game.fruitXp) : "an") : "ausgeschaltet"}</span>
+              <span className="muted small"> {gameEnabled ? (isParent && !live ? "Vorschau-Modus" : user ? gameLine(rounds + (user.game.activeLevel ? 1 : 0), user.game.levelsDone, user.game.fruitXp) : "an") : "ausgeschaltet"}</span>
             </span>
             <input type="checkbox" checked={gameEnabled} onChange={(e) => setGameEnabled(e.target.checked)} />
             <span className="switch" />
           </label>
-          {user && gameEnabled && !isParent && (
+          {user && gameEnabled && isParent && user.isParent && (
+            <div className="role-seg" role="radiogroup" aria-label="Fructus-Modus">
+              <button type="button" role="radio" aria-checked={!live} className={!live ? "on" : ""} onClick={() => live && changeMode(false)}>Vorschau</button>
+              <button type="button" role="radio" aria-checked={live} className={live ? "on" : ""} onClick={() => !live && changeMode(true)}>Live</button>
+            </div>
+          )}
+          {user && gameEnabled && (!isParent || live) && (
             <button type="button" className="btn small-btn" onClick={gift}><Ic name="sparkles" size={15} /> +2 Runden schenken</button>
           )}
         </section>

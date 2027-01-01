@@ -112,7 +112,17 @@ db.exec(`
     ts TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, level)
   );
-  -- Spielrunden: je 5000 Lern-XP Runden; laufende Runde = Level + Versuche
+  -- Eigener Spielstand der Eltern-Vorschau (getrennt vom Live-Spiel)
+  CREATE TABLE IF NOT EXISTS game_preview (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    level INTEGER NOT NULL,
+    stars INTEGER NOT NULL DEFAULT 0,
+    best_score INTEGER NOT NULL DEFAULT 0,
+    plays INTEGER NOT NULL DEFAULT 0,
+    ts TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, level)
+  );
+  -- Spielrunden: je Stufe (Standard 5000 Lern-XP, einstellbar) Runden; laufende Runde = Level + Versuche
   CREATE TABLE IF NOT EXISTS profile_tokens (
     token TEXT PRIMARY KEY, -- sha256 des Profil-Schlüssels
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

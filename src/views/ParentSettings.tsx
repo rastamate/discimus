@@ -4,6 +4,8 @@ import { Ic } from "../icons";
 import { ProfileDialog } from "../ProfileDialog";
 
 /** Alles, was eine Eltern-PIN braucht: Profile, Lernpause am Wochenende (im Eltern-Bereich). */
+const STAGES = [3000, 4000, 5000, 6000, 8000, 10000];
+
 export function ParentSettings({ onChange }: { onChange?: () => void }) {
   const [users, setUsers] = useState<User[]>([]);
   const [s, setS] = useState<Settings | null>(null);
@@ -21,6 +23,18 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
     try {
       await api.saveSettings({ weekendPause: on });
       setS(await api.settings());
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  const [stageText, setStageText] = useState("");
+  async function setStage(v: number) {
+    try {
+      await api.saveSettings({ gameStageXp: v });
+      setS(await api.settings());
+      setStageText("");
+      setErr("");
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -69,6 +83,23 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
           <input type="checkbox" checked={s.weekendPause} onChange={(e) => setWeekend(e.target.checked)} />
           <span className="switch" />
         </label>
+      )}
+      <h2>Fructus</h2>
+      {s && (
+        <div className="card">
+          <strong>Spielrunden alle … Lern-XP</strong>
+          <div className="chips" style={{ marginTop: "0.5rem" }}>
+            {STAGES.map((v) => (
+              <button key={v} type="button" className={"chip pick" + (s.gameStageXp === v ? " on" : "")} onClick={() => setStage(v)}>{v.toLocaleString("de-CH")}</button>
+            ))}
+            <input className={"goal-input" + (!STAGES.includes(s.gameStageXp) ? " on" : "")} type="text" inputMode="numeric" maxLength={5} aria-label="Eigene Stufe"
+              placeholder={STAGES.includes(s.gameStageXp) ? "eigene" : String(s.gameStageXp)} value={stageText}
+              onChange={(e) => setStageText(e.target.value.replace(/\D/g, ""))}
+              onKeyDown={(e) => e.key === "Enter" && stageText && setStage(Number(stageText))}
+              onBlur={() => stageText && setStage(Number(stageText))} />
+          </div>
+          <p className="muted small">Je erreichte Stufe gibt es 2 Spielrunden. Erlaubt sind 3000 bis 20000. Eine Änderung gilt ab sofort für alle Profile und schenkt keine Runden rückwirkend.</p>
+        </div>
       )}
       {err && <p className="error">{err}</p>}
     </>

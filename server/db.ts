@@ -112,6 +112,14 @@ db.exec(`
     ts TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, level)
   );
+  -- Spielrunden: je 5000 Lern-XP Runden; laufende Runde = Level + Versuche
+  CREATE TABLE IF NOT EXISTS game_credit (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    granted_stage INTEGER NOT NULL DEFAULT 0,
+    rounds INTEGER NOT NULL DEFAULT 0,
+    active_level INTEGER,
+    attempts INTEGER NOT NULL DEFAULT 0
+  );
   CREATE TABLE IF NOT EXISTS game_seen (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     stage INTEGER NOT NULL DEFAULT 0

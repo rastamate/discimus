@@ -3,10 +3,14 @@
  * Gemeinsam für Server (Freischaltung, Sterne, XP) und Oberfläche.
  */
 
-/** Alle so viele Lern-XP (ohne Serien-Boni und Frucht-XP) wird eine neue Welt freigeschaltet. */
+/** Alle so viele Lern-XP (ohne Serien-Boni und Frucht-XP) gibt es neue Spielrunden. */
 export const GAME_STAGE_XP = 5000;
-/** Höchstens so viele Frucht-XP pro Tag. */
-export const GAME_DAILY_XP = 50;
+/** Runden pro erreichter Stufe; 1 Runde = 1 Level. */
+export const ROUNDS_PER_STAGE = 2;
+/** Start-Guthaben für Profile, die beim Einführen schon über 5000 Lern-XP haben. */
+export const WELCOME_ROUNDS = 2;
+/** Versuche pro Runde: verbraucht bei Sieg oder nach dem letzten gescheiterten Versuch. */
+export const ATTEMPTS_PER_ROUND = 3;
 export const LEVELS_PER_WORLD = 10;
 /** Frucht-XP je nach Sternen (0–3). Wiederholungen geben nur die Differenz zu den bisher besten Sternen. */
 export const XP_FOR_STARS = [0, 5, 10, 15];

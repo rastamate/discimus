@@ -1,6 +1,7 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { db, dayStr, getSetting, setSetting } from "./db";
+import { parentGameInfo } from "./game";
 
 /** Eltern-PIN: geschützte Bereiche brauchen einen gültigen Entsperr-Token (Header „x-parent“). Ohne gesetzte PIN ist alles offen. */
 const UNLOCK_MIN = 15;
@@ -174,7 +175,7 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
           .prepare(`SELECT subject AS id, SUM(xp) AS xp FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) AND day >= ? GROUP BY subject ORDER BY xp DESC`)
           .all(u.id, BONUS, GAME, ws) as { id: string; xp: number }[];
         const days = (db.prepare(`SELECT COUNT(DISTINCT day) AS n FROM activity WHERE user_id = ? AND subject NOT IN (?, ?) AND day >= ? AND xp > 0`).get(u.id, BONUS, GAME, ws) as { n: number }).n;
-        return { ...u, goal: goalOf(u.id), weeks, subjects, days };
+        return { ...u, goal: goalOf(u.id), weeks, subjects, days, game: parentGameInfo(u.id) };
       }),
     };
   });

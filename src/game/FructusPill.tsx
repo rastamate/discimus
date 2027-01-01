@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { Ic } from "../icons";
 import { Stars } from "../Celebration";
 import { Fruit } from "./Fruit";
-import { GAME_STAGE_XP, LEVELS_PER_WORLD, worldDesc, worldName } from "../../shared/game-levels";
+import { ATTEMPTS_PER_ROUND, GAME_STAGE_XP } from "../../shared/game-levels";
 import type { GameSummary } from "../../shared/types";
 
 const fmt = (n: number) => n.toLocaleString("de-CH");
+export const canPlay = (g: GameSummary) => g.enabled && (g.rounds > 0 || !!g.activeLevel);
 
-/** Pille oben rechts: Frucht-XP mit wippender Kirsche. Gesperrt → Klick öffnet die Vorschau. */
+/** Pille oben rechts: Frucht-XP und Runden mit wippender Kirsche. Ohne Runden → Vorschau. Ausgeschaltet → nichts. */
 export function FructusPill({ game }: { game: GameSummary }) {
   const [open, setOpen] = useState(false);
   const [bump, setBump] = useState(0);
@@ -27,30 +27,24 @@ export function FructusPill({ game }: { game: GameSummary }) {
       clearTimeout(t);
     };
   }, []);
-  const locked = game.stage < 1;
+  if (!game.enabled) return null;
+  const play = canPlay(game);
+  const rounds = game.rounds + (game.activeLevel ? 1 : 0);
   return (
     <>
       <a
-        className={"pill fruit" + (locked ? " locked" : "") + (bump ? " bump" : "")}
+        className={"pill fruit" + (play ? " ready" : " locked") + (bump ? " bump" : "")}
         href="#/fructus"
         onClick={(e) => {
-          if (!locked) return;
+          if (play) return;
           e.preventDefault();
           setOpen(true);
         }}
-        title={locked ? `Fructus: ab ${fmt(GAME_STAGE_XP)} Lern-XP` : "Frucht-XP aus Fructus"}
+        title={play ? `Fructus: ${rounds} ${rounds === 1 ? "Runde" : "Runden"} bereit` : `Nächste Spielrunden bei ${fmt(game.nextAt)} Lern-XP`}
       >
         <span className="cherry-swing"><Fruit k={0} size={20} /></span>
-        {locked ? (
-          <>
-            <span className="pill-unit">Fructus</span>
-            <Ic name="lock" size={13} stroke={2.4} />
-          </>
-        ) : (
-          <>
-            <b>{fmt(game.fruitXp)}</b> <span className="pill-unit">Frucht-XP</span>
-          </>
-        )}
+        <b>{fmt(game.fruitXp)}</b>
+        {play ? <span className="pill-rounds">{rounds} {rounds === 1 ? "Runde" : "Runden"}</span> : <span className="pill-unit">Frucht-XP</span>}
         {bump > 0 && <span className="fruit-plus">+{bump}</span>}
       </a>
       {open && <FructusPreview game={game} onClose={() => setOpen(false)} />}
@@ -60,7 +54,6 @@ export function FructusPill({ game }: { game: GameSummary }) {
 
 /** Kleine Szene: Kirsche tauschen, drei in einer Reihe verschwinden, neue fallen nach. */
 export function MiniBoard() {
-  // 4×4; Reihe 2: Kirsche, Kirsche, Zitrone, Traube. Die Kirsche darüber tauscht mit der Zitrone.
   const grid = [
     [4, 5, 3, 2],
     [5, 2, 0, 3],
@@ -83,18 +76,23 @@ export function MiniBoard() {
 }
 
 export function FructusPreview({ game, onClose }: { game: GameSummary; onClose: () => void }) {
-  const pct = Math.min(100, Math.round((game.learnXp / game.nextAt) * 100));
+  const pct = Math.min(100, Math.round(((game.learnXp % game.stageXp) / game.stageXp) * 100));
+  const played = game.levelsDone > 0 || game.fruitXp > 0;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="cele-backdrop" onClick={onClose} role="dialog" aria-label="Fructus Vorschau">
-      <div className="cele-card fructus-card" onClick={(e) => e.stopPropagation()}>
+    <div className="cele-backdrop" onClick={onClose} role="dialog" aria-label="Fructus">
+      <div className="cele-card fructus-card fr-pop" onClick={(e) => e.stopPropagation()}>
         <MiniBoard />
-        <h1>Fructus</h1>
-        <p className="muted">Das Früchte-Spiel als Belohnung: Früchte tauschen, drei gleiche in eine Reihe bringen, Levels schaffen und Frucht-XP sammeln.</p>
+        <h1 className="fr-title">Fructus</h1>
+        <p className="muted">
+          {played
+            ? "Deine Spielrunden sind aufgebraucht. Lerne weiter, dann gibt es neue."
+            : "Das Früchte-Spiel als Belohnung: Früchte tauschen, drei gleiche in eine Reihe bringen, Levels schaffen und Frucht-XP sammeln."}
+        </p>
         <div className="fructus-progress">
           <div className="bar goal-bar"><div style={{ width: `${pct}%` }} /></div>
           <p>
@@ -102,39 +100,38 @@ export function FructusPreview({ game, onClose }: { game: GameSummary; onClose: 
           </p>
         </div>
         <p className="muted small">
-          Welt 1: <b>{worldName(1)}</b> ({worldDesc(1).replace(/^D/, "d")}) mit {LEVELS_PER_WORLD} Levels. Alle {fmt(game.stageXp)} Lern-XP kommt eine neue Welt dazu. Serien-Boni zählen nicht.
+          Alle {fmt(game.stageXp)} Lern-XP gibt es <b>{game.roundsPerStage} Spielrunden</b>. Eine Runde ist ein Level mit bis zu {ATTEMPTS_PER_ROUND} Versuchen. Serien-Boni zählen nicht.
         </p>
-        <button className="btn primary" onClick={onClose}>Weiterlernen</button>
+        <div className="row gap center">
+          {played && <a className="btn" href="#/fructus" onClick={onClose}>Levelkarte</a>}
+          <button className="btn primary" onClick={onClose}>Weiterlernen</button>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Grosses Popup, wenn eine neue Stufe (Welt) erreicht ist. Einmal pro Stufe. */
+/** Grosses Popup, wenn eine neue 5000er-Stufe erreicht ist (neue Runden). Einmal pro Stufe. */
 export function GameUnlock({ game, onDone }: { game: GameSummary; onDone: () => void }) {
-  const stage = game.unseen;
-  const first = game.levelsDone === 0 && game.fruitXp === 0;
   const close = (play: boolean) => {
     api.gameSeen().catch(() => {});
     onDone();
     if (play) location.hash = "#/fructus";
   };
-  const title = first ? "Fructus ist frei!" : "Neue Welt freigeschaltet!";
+  const first = game.first;
+  const title = first ? "Fructus ist frei!" : "Neue Spielrunden!";
   const text = first
-    ? stage > 1
-      ? `Du hast schon ${fmt(game.learnXp)} Lern-XP gesammelt. Als Belohnung warten ${stage} Welten mit je ${LEVELS_PER_WORLD} Levels.`
-      : game.learnXp >= GAME_STAGE_XP
-        ? `Du hast ${fmt(GAME_STAGE_XP)} Lern-XP gesammelt. Als Belohnung wartet ein Früchte-Spiel mit ${LEVELS_PER_WORLD} Levels.`
-        : "Vorschau: Das Früchte-Spiel ist zum Ausprobieren freigeschaltet."
-    : `${fmt(stage * GAME_STAGE_XP)} Lern-XP! ${LEVELS_PER_WORLD} neue Levels warten auf dich.`;
+    ? `Du hast ${fmt(Math.max(GAME_STAGE_XP, game.stage * GAME_STAGE_XP))} Lern-XP gesammelt. Als Belohnung wartet ein Früchte-Spiel.`
+    : `${fmt(game.stage * GAME_STAGE_XP)} Lern-XP geschafft. Zeit für eine Spielpause!`;
+  const rounds = game.rounds + (game.activeLevel ? 1 : 0);
   return (
     <div className="cele-backdrop" role="dialog" aria-label={title}>
-      <div className="cele-card fructus-card">
+      <div className="cele-card fructus-card fr-pop">
         <Stars n={30} spread={260} />
         <span className="cele-fruit cherry-swing"><Fruit k={0} size={72} /></span>
-        <h1>{title}</h1>
-        <p className="cele-bonus">{worldName(stage)} · {worldDesc(stage)}</p>
-        <p className="muted">{text}</p>
+        <h1 className="fr-title">{title}</h1>
+        <p className="cele-bonus">{rounds} {rounds === 1 ? "Runde" : "Runden"} bereit</p>
+        <p className="muted">{text} Eine Runde ist ein Level mit bis zu {ATTEMPTS_PER_ROUND} Versuchen.</p>
         <div className="row gap center">
           <button className="btn" onClick={() => close(false)}>Später</button>
           <button className="btn primary" onClick={() => close(true)}>Jetzt spielen</button>

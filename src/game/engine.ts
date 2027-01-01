@@ -97,6 +97,7 @@ export type Step = {
   board: Board; // nach dem Abräumen (Lücken = null), neue Sonderfrüchte schon gesetzt
   cleared: { r: number; c: number; cell: Cell }[];
   created: number;
+  specials: Special[]; // neu entstandene Sonderfrüchte
   collected: number[]; // je Fruchtsorte
 };
 
@@ -156,7 +157,7 @@ export function resolveStep(b: Board, forced: Set<number> | null, hints: Pos[], 
     n[r][c] = null;
   }
   for (const [k, z] of create) n[Math.floor(k / N)][k % N] = z;
-  return { board: n, cleared, created: create.size, collected };
+  return { board: n, cleared, created: create.size, specials: [...create.values()].map((z) => z.s!), collected };
 }
 
 /** Punkte eines Schritts: 10 je Frucht, mal Kettenstufe, +30 je neue Sonderfrucht. */

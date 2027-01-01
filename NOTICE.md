@@ -32,6 +32,12 @@ Foto-Analyse und Aufgaben-Erzeugung nutzen einen KI-Anbieter mit OpenAI-kompatib
 einträgst (Standard-Voreinstellung: [DeepSeek](https://www.deepseek.com)). Es gelten die Nutzungsbedingungen des gewählten
 Anbieters. Die Fotos der Buchseiten werden dorthin gesendet. Es ist kein Dienst und kein Schlüssel im Repository enthalten.
 
+## Schrift und Spielgrafik
+
+Das Belohnungsspiel Fructus nutzt die Schrift [Fredoka](https://fonts.google.com/specimen/Fredoka) (Latin-Teil,
+`public/fonts/fredoka-latin.woff2`) unter der [SIL Open Font License 1.1](https://openfontlicense.org). Die
+Frucht-Grafiken sind eigene SVG-Zeichnungen.
+
 ## Bibliotheken
 
 Fastify, React, Vite, qrcode und weitere npm-Pakete stehen unter MIT-, ISC- oder ähnlichen Lizenzen. Die Liste steht

@@ -6,43 +6,53 @@ import { Fruit } from "../game/Fruit";
 import { FructusPreview } from "../game/FructusPill";
 import {
   N, adjacent, comboClear, findMove, findRuns, gravity, newBoard, resolveStep, shuffle, stepPoints, swap,
-  type Board, type Pos, type Step,
+  type Board, type Pos, type Special, type Step,
 } from "../game/engine";
-import { BONUS_MOVES, FRUITS, POINTS_PER_MOVE_LEFT, goalText, levelById, rng, worldDesc, worldName, type Level } from "../../shared/game-levels";
+import { ATTEMPTS_PER_ROUND, BONUS_MOVES, FRUITS, POINTS_PER_MOVE_LEFT, goalText, levelById, rng, worldDesc, worldName, type Level } from "../../shared/game-levels";
 
 const fmt = (n: number) => n.toLocaleString("de-CH");
-const WORLD_HUE = [95, 150, 200, 30, 260, 180, 60, 300];
+const WORLD_HUE = [140, 95, 205, 30, 265, 175, 330, 50];
 const hueOf = (world: number) => WORLD_HUE[(world - 1) % WORLD_HUE.length];
+const roundsText = (n: number) => `${n} ${n === 1 ? "Runde" : "Runden"}`;
 
 /** Fructus: Levelkarte (ohne Level) oder Spielfeld. */
 export function Fructus({ level }: { level: number | null }) {
   const [state, setState] = useState<GameState | null>(null);
   const [err, setErr] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const entered = useRef<number | null>(null); // einmal gestartet: Spielfeld bleibt, auch wenn danach keine Runde mehr frei ist
   const load = () => api.game().then(setState).catch((e) => setErr(e.message));
   useEffect(() => {
     load();
   }, [level]);
   if (err) return <p className="error">{err}</p>;
   if (!state) return <p className="muted">Lädt …</p>;
-  if (state.stage < 1) return <Locked state={state} />;
+  if (!state.enabled)
+    return (
+      <div className="card notice">
+        <Ic name="lock" size={18} /> Fructus ist für dieses Profil ausgeschaltet.
+      </div>
+    );
+  const everPlayed = state.levelsDone > 0 || state.fruitXp > 0;
+  if (!state.rounds && !state.activeLevel && !everPlayed) return <Locked state={state} />;
   if (level) {
     const lv = levelById(level);
     const info = state.worlds.flatMap((w) => w.levels).find((l) => l.id === level);
-    if (!lv || !info?.playable)
+    const startable = !!info?.reached && (state.activeLevel ? state.activeLevel === level : state.rounds > 0);
+    if (startable) entered.current = level;
+    if (!lv || !info || entered.current !== level)
       return (
-        <div className="card notice">
-          <p>Dieses Level ist noch gesperrt.</p>
+        <div className="card notice fr-notice">
+          <p>{!info?.reached ? "Dieses Level ist noch gesperrt." : state.activeLevel ? `Zuerst Level ${state.activeLevel} fertig spielen.` : "Keine Spielrunden mehr. Lerne weiter, dann gibt es neue."}</p>
           <a className="btn" href="#/fructus"><Ic name="back" size={16} /> Zur Levelkarte</a>
         </div>
       );
-    const next = state.worlds.flatMap((w) => w.levels).find((l) => l.id === level + 1);
     return (
       <Play
         key={`${level}-${attempt}`}
         lv={lv}
         best={info.stars}
-        nextOpen={!!next && state.worlds.find((w) => w.world === levelById(level + 1)!.world)?.unlocked === true}
+        state={state}
         onRetry={() => setAttempt((a) => a + 1)}
         onResult={load}
       />
@@ -55,8 +65,8 @@ function Locked({ state }: { state: GameState }) {
   const [open, setOpen] = useState(true);
   return (
     <>
-      <h1>Fructus</h1>
-      <p className="muted">Das Früchte-Spiel wird ab {fmt(state.stageXp)} Lern-XP freigeschaltet.</p>
+      <h1 className="fr-title">Fructus</h1>
+      <p className="muted">Das Früchte-Spiel gibt es ab {fmt(state.stageXp)} Lern-XP: dann {state.roundsPerStage} Spielrunden, und alle weiteren {fmt(state.stageXp)} Lern-XP wieder.</p>
       <button className="btn primary" onClick={() => setOpen(true)}>Vorschau ansehen</button>
       {open && <FructusPreview game={state} onClose={() => setOpen(false)} />}
     </>
@@ -74,46 +84,59 @@ function StarRow({ n, size = 14 }: { n: number; size?: number }) {
 }
 
 function LevelMap({ state }: { state: GameState }) {
+  const left = Math.max(0, state.nextAt - state.learnXp);
   return (
-    <>
-      <header className="page-head">
-        <div className="title-row">
-          <span className="cele-fruit small cherry-swing"><Fruit k={0} size={44} /></span>
-          <div>
-            <h1>Fructus</h1>
-            <p className="muted">Tausche benachbarte Früchte: drei gleiche in einer Reihe verschwinden. Vier ergeben eine gestreifte Frucht, fünf eine Sternfrucht.</p>
-          </div>
+    <div className="fr-map">
+      <header className="fr-map-head">
+        <span className="cele-fruit small cherry-swing"><Fruit k={0} size={44} /></span>
+        <div>
+          <h1 className="fr-title">Fructus</h1>
+          <p className="muted">Tausche benachbarte Früchte: drei gleiche in einer Reihe verschwinden. Vier ergeben eine Pfeil-Frucht, fünf eine Sternfrucht.</p>
         </div>
       </header>
       <section className="fr-summary">
-        <div className="card stat"><span className="stat-label">Frucht-XP</span><span className="stat-value">{fmt(state.fruitXp)}</span></div>
-        <div className="card stat"><span className="stat-label">Heute</span><span className="stat-value">{state.fruitToday} / {state.dailyCap}</span></div>
-        <div className="card stat"><span className="stat-label">Sterne</span><span className="stat-value">{state.stars}</span></div>
-        <div className="card stat"><span className="stat-label">Levels geschafft</span><span className="stat-value">{state.levelsDone}</span></div>
+        <div className="fr-chip"><span>Runden</span><b>{state.rounds + (state.activeLevel ? 1 : 0)}</b></div>
+        <div className="fr-chip"><span>Frucht-XP</span><b>{fmt(state.fruitXp)}</b></div>
+        <div className="fr-chip"><span>Sterne</span><b>{state.stars}</b></div>
+        <div className="fr-chip"><span>Levels</span><b>{state.levelsDone}</b></div>
       </section>
-      {state.fruitToday >= state.dailyCap && <p className="card notice">Für heute hast du alle {state.dailyCap} Frucht-XP geholt. Du kannst weiterspielen und Sterne sammeln, XP gibt es morgen wieder.</p>}
-      {state.preview && state.learnXp < state.stageXp && <p className="muted small">Vorschau (Eltern-Bereich): Welt 1 ist zum Ausprobieren offen.</p>}
-      {state.worlds.map((w) => (
-        <section key={w.world} className={"card fr-world" + (w.unlocked ? "" : " locked")} style={{ ["--h" as string]: hueOf(w.world) }}>
-          <div className="row between">
-            <h2>{w.name} <span className="muted small">· {worldDesc(w.world)}</span></h2>
-            {w.unlocked ? <span className="muted small"><Ic name="star" size={14} /> {w.levels.reduce((n, l) => n + l.stars, 0)} / {w.levels.length * 3}</span> : <span className="muted small"><Ic name="lock" size={14} /> ab {fmt(w.needXp)} Lern-XP (noch {fmt(Math.max(0, w.needXp - state.learnXp))})</span>}
-          </div>
-          <div className="fr-levels">
-            {w.levels.map((l) =>
-              l.playable ? (
-                <a key={l.id} className={"fr-level" + (l.stars ? " done" : "")} href={`#/fructus/${l.id}`}>
-                  <b>{l.id - (w.world - 1) * 10}</b>
-                  <StarRow n={l.stars} size={12} />
-                </a>
-              ) : (
-                <span key={l.id} className="fr-level off"><Ic name="lock" size={16} /></span>
-              ),
-            )}
-          </div>
-        </section>
-      ))}
-    </>
+      {state.activeLevel ? (
+        <a className="card fr-banner" href={`#/fructus/${state.activeLevel}`}>
+          <b>Level {state.activeLevel - (Math.ceil(state.activeLevel / 10) - 1) * 10} in {worldName(Math.ceil(state.activeLevel / 10))} läuft</b>
+          <span>noch {state.attemptsLeft} {state.attemptsLeft === 1 ? "Versuch" : "Versuche"} · weiterspielen</span>
+        </a>
+      ) : state.rounds === 0 ? (
+        <div className="card fr-banner off">
+          <b>Keine Spielrunden mehr</b>
+          <span>Die nächsten {state.roundsPerStage} Runden gibt es bei {fmt(state.nextAt)} Lern-XP (noch {fmt(left)}).</span>
+        </div>
+      ) : (
+        <p className="muted small">Jedes Level kostet eine Runde (bis zu {ATTEMPTS_PER_ROUND} Versuche). Nächste Runden bei {fmt(state.nextAt)} Lern-XP.</p>
+      )}
+      {state.worlds.map((w) => {
+        const open = w.levels.some((l) => l.reached);
+        return (
+          <section key={w.world} className={"fr-world" + (open ? "" : " locked")} style={{ ["--h" as string]: hueOf(w.world) }}>
+            <div className="fr-world-head">
+              <h2>{w.name} <span>{worldDesc(w.world)}</span></h2>
+              {open ? <span className="fr-world-stars"><Ic name="star" size={14} /> {w.levels.reduce((n, l) => n + l.stars, 0)} / {w.levels.length * 3}</span> : <span className="fr-world-stars"><Ic name="lock" size={14} /> nach {worldName(w.world - 1)}</span>}
+            </div>
+            <div className="fr-levels">
+              {w.levels.map((l) => {
+                const startable = l.reached && (state.activeLevel ? state.activeLevel === l.id : state.rounds > 0);
+                const label = <><b>{l.id - (w.world - 1) * 10}</b><StarRow n={l.stars} size={12} /></>;
+                if (!l.reached) return <span key={l.id} className="fr-level off"><Ic name="lock" size={16} /></span>;
+                return startable ? (
+                  <a key={l.id} className={"fr-level" + (l.stars ? " done" : "") + (state.activeLevel === l.id ? " active" : "")} href={`#/fructus/${l.id}`}>{label}</a>
+                ) : (
+                  <span key={l.id} className={"fr-level dim" + (l.stars ? " done" : "")} title="Keine Runde frei">{label}</span>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -131,6 +154,7 @@ type G = {
   hint: [Pos, Pos] | null;
   combo: number;
   msg: string;
+  tip: Special | null;
   bad: Pos[] | null;
 };
 
@@ -138,12 +162,28 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, reduced() ? ms * 0.35 : ms));
 const same = (a: Pos | null, b: Pos | null) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
 
-function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: number; nextOpen: boolean; onRetry: () => void; onResult: () => void }) {
+/** Hinweis beim ersten Entstehen einer Sonderfrucht (pro Gerät gemerkt). */
+const TIP_KEY = (s: Special) => `fructus.tip.${s === "star" ? "star" : "arrow"}`;
+const TIPS: Record<"arrow" | "star", { title: string; text: string }> = {
+  arrow: { title: "Pfeil-Frucht!", text: "Aus vier gleichen entsteht eine Frucht mit Pfeil. Wird sie abgeräumt, verschwindet die ganze Reihe (↔) oder Spalte (↕)." },
+  star: { title: "Sternfrucht!", text: "Aus fünf gleichen entsteht eine Sternfrucht. Tausche sie mit einer Frucht: Alle Früchte dieser Sorte verschwinden." },
+};
+
+function Legend() {
+  return (
+    <div className="fr-legend">
+      <span><Fruit k={0} s="row" size={30} /> 4 gleiche: räumt Reihe oder Spalte ab</span>
+      <span><Fruit k={0} s="star" size={30} /> 5 gleiche: räumt eine ganze Sorte ab</span>
+    </div>
+  );
+}
+
+function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number; state: GameState; onRetry: () => void; onResult: () => void }) {
   const rnd = useMemo(() => rng(lv.seed + Math.floor(Math.random() * 1e6)), [lv.seed]);
   const init = useMemo<G>(
     () => ({
       board: newBoard(lv.kinds, rnd), score: 0, moves: lv.moves, coll: Array(lv.kinds).fill(0), popping: [], from: new Map(),
-      phase: "intro", bonusUsed: false, sel: null, hint: null, combo: 0, msg: "", bad: null,
+      phase: "intro", bonusUsed: false, sel: null, hint: null, combo: 0, msg: "", tip: null, bad: null,
     }),
     [lv, rnd],
   );
@@ -157,8 +197,11 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
   const [card, setCard] = useState<BonusCard | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [noCards, setNoCards] = useState(false);
+  const [startErr, setStartErr] = useState("");
   const boardRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ p: Pos; x: number; y: number; done: boolean } | null>(null);
+  const running = state.activeLevel === lv.id;
+  const attemptNo = running ? ATTEMPTS_PER_ROUND - state.attemptsLeft + 1 : 1;
 
   const goalMet = () => (lv.goal.type === "score" ? g.current.score >= lv.goal.target : g.current.coll[lv.goal.fruit] >= lv.goal.count);
 
@@ -169,13 +212,24 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
     return () => clearTimeout(t);
   }, [st.phase, st.board, st.hint]); // eslint-disable-line
 
+  async function begin() {
+    setStartErr("");
+    try {
+      await api.gameStart(lv.id);
+      upd({ phase: "play" });
+      onResult(); // Runden oben rechts und im Zustand nachführen
+      window.dispatchEvent(new CustomEvent("adjuvo:fruit", { detail: 0 }));
+    } catch (e) {
+      setStartErr((e as Error).message);
+    }
+  }
+
   async function finish(win: boolean) {
     let score = g.current.score;
     if (win) score += g.current.moves * POINTS_PER_MOVE_LEFT;
     upd({ score, phase: win ? "won" : "lost" });
-    if (!win) return;
     try {
-      setResult(await api.gameResult({ level: lv.id, score, goalMet: true }));
+      setResult(await api.gameResult({ level: lv.id, score, goalMet: win }));
       onResult();
     } catch (e) {
       upd({ msg: (e as Error).message });
@@ -198,9 +252,11 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
     }
     upd({ moves: g.current.moves - 1 });
     let cascade = 1;
+    let tip: Special | null = null;
     let step = resolveStep(bd, forced, [b, a], lv.kinds, rnd);
     while (step) {
       const s = step;
+      for (const sp of s.specials) if (!tip && !localStorage.getItem(TIP_KEY(sp))) tip = sp;
       upd({
         board: s.board,
         popping: s.cleared,
@@ -224,6 +280,10 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
     upd({ combo: 0 });
     if (goalMet()) return finish(true);
     if (g.current.moves <= 0) return upd({ phase: "out" });
+    if (tip) {
+      localStorage.setItem(TIP_KEY(tip), "1");
+      return upd({ tip, phase: "busy" });
+    }
     upd({ phase: "play" });
   }
 
@@ -283,28 +343,30 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
   const isHint = (r: number, c: number) => !!st.hint && (same(st.hint[0], [r, c]) || same(st.hint[1], [r, c]));
   const isBad = (r: number, c: number) => !!st.bad && (same(st.bad[0], [r, c]) || same(st.bad[1], [r, c]));
   const earnedStars = result?.stars ?? 0;
+  const nextLv = levelById(lv.id + 1);
+  const roundsLeft = result ? result.rounds : state.rounds;
 
   return (
     <div className="fr-play" style={{ ["--h" as string]: hueOf(lv.world) }}>
-      <div className="row between fr-top">
+      <div className="fr-top">
         <a className="btn small-btn" href="#/fructus"><Ic name="back" size={16} /> Levelkarte</a>
-        <span className="muted"><b>{worldName(lv.world)}</b> · Level {lv.index}</span>
+        <span className="fr-where"><b>{worldName(lv.world)}</b> · Level {lv.index}</span>
         <StarRow n={best} />
       </div>
 
       <div className="fr-hud">
         <div className="fr-moves"><b>{st.moves}</b><span>Züge</span></div>
         <div className="fr-goal">
-          <div className="row between">
+          <div className="fr-goal-row">
             <span className="fr-goal-label">
-              {lv.goal.type === "collect" && <Fruit k={lv.goal.fruit} size={22} />}
-              Ziel: {goalText(lv.goal)}
+              {lv.goal.type === "collect" && <Fruit k={lv.goal.fruit} size={24} />}
+              {goalText(lv.goal)}
             </span>
             <b>{goalNow} / {goalMax}</b>
           </div>
-          <div className="bar goal-bar"><div style={{ width: `${(goalNow / goalMax) * 100}%` }} /></div>
+          <div className="fr-goalbar"><div style={{ width: `${(goalNow / goalMax) * 100}%` }} /></div>
           <div className="fr-score">
-            <span>{fmt(st.score)} Punkte</span>
+            <span>{fmt(st.score)}</span>
             <div className="fr-starbar">
               <div style={{ width: `${Math.min(100, (st.score / starMax) * 100)}%` }} />
               {lv.stars.map((s, i) => <i key={i} className={st.score >= s ? "on" : ""} style={{ left: `${(s / starMax) * 100}%` }} />)}
@@ -341,19 +403,33 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
           ))}
           {st.combo > 1 && <span key={st.combo} className="fr-combo">Kette ×{st.combo}!</span>}
         </div>
-        {st.msg && <p className="muted small center-text">{st.msg}</p>}
+        {st.msg && <p className="fr-msg">{st.msg}</p>}
 
         {st.phase === "intro" && (
           <div className="fr-overlay">
             <div className="fr-panel">
-              <h2>{worldName(lv.world)} · Level {lv.index}</h2>
+              <h2 className="fr-title">{worldName(lv.world)} · Level {lv.index}</h2>
               {lv.goal.type === "collect" ? (
-                <p className="fr-big-goal"><Fruit k={lv.goal.fruit} size={40} /> {lv.goal.count} × {FRUITS[lv.goal.fruit]} sammeln</p>
+                <p className="fr-big-goal"><Fruit k={lv.goal.fruit} size={44} /> {lv.goal.count} × {FRUITS[lv.goal.fruit]}</p>
               ) : (
                 <p className="fr-big-goal">{fmt(lv.goal.target)} Punkte</p>
               )}
               <p className="muted">in {lv.moves} Zügen · Sterne ab {lv.stars.map(fmt).join(" / ")} Punkten</p>
-              <button className="btn primary" onClick={() => upd({ phase: "play" })}>Los geht’s</button>
+              <Legend />
+              <p className="fr-cost">{running ? `Versuch ${attemptNo} von ${ATTEMPTS_PER_ROUND}` : `Kostet 1 Runde · du hast ${roundsText(state.rounds)}`}</p>
+              {startErr && <p className="error">{startErr}</p>}
+              <button className="btn primary fr-go" onClick={begin}>Los geht’s</button>
+            </div>
+          </div>
+        )}
+
+        {st.tip && (
+          <div className="fr-overlay">
+            <div className="fr-panel">
+              <Fruit k={0} s={st.tip} size={64} />
+              <h2 className="fr-title">{TIPS[st.tip === "star" ? "star" : "arrow"].title}</h2>
+              <p>{TIPS[st.tip === "star" ? "star" : "arrow"].text}</p>
+              <button className="btn primary fr-go" onClick={() => upd({ tip: null, phase: "play" })}>Verstanden</button>
             </div>
           </div>
         )}
@@ -361,18 +437,15 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
         {st.phase === "out" && (
           <div className="fr-overlay">
             <div className="fr-panel">
-              <h2>Keine Züge mehr</h2>
+              <h2 className="fr-title">Keine Züge mehr</h2>
               <p className="muted">Noch {goalMax - goalNow} bis zum Ziel.</p>
               {!st.bonusUsed && !noCards && (
-                <button className="btn primary" onClick={startBonus}>
+                <button className="btn primary fr-go" onClick={startBonus}>
                   <Ic name="sparkles" size={16} /> Bonus-Frage: +{BONUS_MOVES} Züge
                 </button>
               )}
               {noCards && <p className="muted small">Für die Bonus-Frage braucht es zuerst Karten in einem Fach.</p>}
-              <div className="row gap center">
-                <button className="btn" onClick={onRetry}><Ic name="refresh" size={16} /> Nochmal</button>
-                <button className="btn" onClick={() => finish(false)}>Aufgeben</button>
-              </div>
+              <button className="btn" onClick={() => finish(false)}>Versuch beenden</button>
             </div>
           </div>
         )}
@@ -403,27 +476,18 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
           <div className="fr-overlay">
             <div className="fr-panel won">
               {earnedStars > 0 && <Stars n={18} spread={170} />}
-              <h2>Geschafft!</h2>
+              <h2 className="fr-title big">Geschafft!</h2>
               <div className="fr-result-stars">
                 {[1, 2, 3].map((i) => (
-                  <span key={i} className={i <= earnedStars ? "on" : ""} style={{ animationDelay: `${0.25 * i}s` }}><Ic name="star" size={46} stroke={2} /></span>
+                  <span key={i} className={i <= earnedStars ? "on" : ""} style={{ animationDelay: `${0.25 * i}s` }}><Ic name="star" size={50} stroke={2} /></span>
                 ))}
               </div>
               <p><b>{fmt(st.score)}</b> Punkte{st.moves > 0 ? ` (inkl. ${st.moves} × ${POINTS_PER_MOVE_LEFT} für übrige Züge)` : ""}</p>
-              {result && (result.xp > 0 ? (
-                <p className="cele-bonus">+{result.xp} Frucht-XP</p>
-              ) : result.capped ? (
-                <p className="muted small">Tageslimit von {result.dailyCap} Frucht-XP erreicht. Die Sterne bleiben dir, XP gibt es morgen wieder.</p>
-              ) : (
-                <p className="muted small">Keine neuen Sterne, deshalb keine Frucht-XP. Mehr Sterne geben mehr XP.</p>
-              ))}
+              {result && (result.xp > 0 ? <p className="cele-bonus">+{result.xp} Frucht-XP</p> : <p className="muted small">Keine neuen Sterne, deshalb keine Frucht-XP.</p>)}
+              {result && <p className="fr-cost">{roundsLeft > 0 ? `Noch ${roundsText(roundsLeft)}` : "Das war deine letzte Runde. Weiterlernen bringt neue!"}</p>}
               <div className="row gap center">
-                <button className="btn" onClick={onRetry}><Ic name="refresh" size={16} /> Nochmal</button>
-                {nextOpen ? (
-                  <a className="btn primary" href={`#/fructus/${lv.id + 1}`}>Nächstes Level</a>
-                ) : (
-                  <a className="btn primary" href="#/fructus">Levelkarte</a>
-                )}
+                <a className="btn" href="#/fructus">Levelkarte</a>
+                {result && roundsLeft > 0 && nextLv && <a className="btn primary" href={`#/fructus/${lv.id + 1}`}>Nächstes Level</a>}
               </div>
             </div>
           </div>
@@ -432,17 +496,28 @@ function Play({ lv, best, nextOpen, onRetry, onResult }: { lv: Level; best: numb
         {st.phase === "lost" && (
           <div className="fr-overlay">
             <div className="fr-panel">
-              <h2>Knapp daneben</h2>
-              <p className="muted">Versuch es nochmal, jedes Spiel mischt die Früchte neu.</p>
-              <div className="row gap center">
-                <a className="btn" href="#/fructus">Levelkarte</a>
-                <button className="btn primary" onClick={onRetry}><Ic name="refresh" size={16} /> Nochmal</button>
-              </div>
+              <h2 className="fr-title">Knapp daneben</h2>
+              {result && !result.roundOver ? (
+                <>
+                  <p className="muted">Du hast noch {result.attemptsLeft} {result.attemptsLeft === 1 ? "Versuch" : "Versuche"} in dieser Runde.</p>
+                  <div className="row gap center">
+                    <a className="btn" href="#/fructus">Später</a>
+                    <button className="btn primary" onClick={onRetry}><Ic name="refresh" size={16} /> Nochmal</button>
+                  </div>
+                </>
+              ) : result ? (
+                <>
+                  <p className="muted">Die Runde ist vorbei. {roundsLeft > 0 ? `Du hast noch ${roundsText(roundsLeft)}.` : "Weiterlernen bringt neue Runden!"}</p>
+                  <a className="btn primary" href="#/fructus">Levelkarte</a>
+                </>
+              ) : (
+                <p className="muted">Speichert …</p>
+              )}
             </div>
           </div>
         )}
       </div>
-      <p className="muted small center-text">Wischen oder zwei Früchte nacheinander antippen.</p>
+      <p className="fr-help">Wischen oder zwei Früchte nacheinander antippen.</p>
     </div>
   );
 }

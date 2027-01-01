@@ -83,17 +83,20 @@ export type Stats = {
   game: GameSummary;
 };
 
-/** Fructus (Belohnungsspiel): Stufe = Anzahl freigeschalteter Welten. */
+/** Fructus (Belohnungsspiel): alle 5000 Lern-XP gibt es Spielrunden (1 Runde = 1 Level, bis 3 Versuche). */
 export type GameSummary = {
-  stage: number;
+  enabled: boolean; // pro Profil im Elternbereich ausschaltbar
+  stage: number; // erreichte 5000er-Stufen (Lern-XP)
   learnXp: number; // ohne Serien-Boni und Frucht-XP
-  nextAt: number; // Lern-XP für die nächste Stufe
+  nextAt: number; // Lern-XP für die nächsten Runden
   stageXp: number;
+  roundsPerStage: number;
+  rounds: number; // verfügbare Runden (ohne die laufende)
+  activeLevel: number | null; // laufende Runde
+  attemptsLeft: number; // Versuche der laufenden Runde
   fruitXp: number;
-  fruitToday: number;
-  dailyCap: number;
-  preview: boolean;
   unseen: number; // 0 = nichts Neues, sonst die neu erreichte Stufe (Popup)
+  first: boolean; // Popup zum ersten Mal
   levelsDone: number;
   stars: number;
 };

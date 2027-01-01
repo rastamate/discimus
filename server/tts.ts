@@ -61,17 +61,24 @@ export const voiceAvailable = (v: string) => {
     : fs.existsSync(PIPER_BIN) && fs.existsSync(piperModel(v));
 };
 
-const settingKey = (lang: Lang) => (lang === "en" ? "voice" : `voice_${lang}`);
-export const currentVoice = (lang: Lang = "en") => {
-  const v = getSetting(settingKey(lang));
-  return v && voiceOf(v)?.lang === lang ? v : DEFAULT_VOICES[lang]; // entfernte/ungültige Stimmen fallen auf den Standard zurück
-};
-export function setVoice(id: string) {
+// Stimme und Tempo gelten pro Profil (Schlüssel mit „_u<id>“); ohne Profilwert gilt der frühere globale Wert, dann der Standard.
+const settingKey = (lang: Lang, userId?: number) => (lang === "en" ? "voice" : `voice_${lang}`) + (userId ? `_u${userId}` : "");
+const validFor = (v: string | undefined, lang: Lang) => (v && voiceOf(v)?.lang === lang ? v : undefined);
+export const currentVoice = (lang: Lang = "en", userId?: number) =>
+  (userId ? validFor(getSetting(settingKey(lang, userId)), lang) : undefined) ?? validFor(getSetting(settingKey(lang)), lang) ?? DEFAULT_VOICES[lang]; // entfernte/ungültige Stimmen fallen zurück
+export function setVoice(id: string, userId?: number) {
   const v = voiceOf(id);
-  if (v) setSetting(settingKey(v.lang), id);
+  if (v) setSetting(settingKey(v.lang, userId), id);
 }
 export const ttsAvailable = () => voiceAvailable(currentVoice("en"));
-export const currentSlow = () => getSetting("slow") === "1";
+export function currentSlow(userId?: number): boolean {
+  const own = userId ? getSetting(`slow_u${userId}`) : undefined;
+  return (own ?? getSetting("slow")) === "1";
+}
+export const setSlow = (slow: boolean, userId?: number) => setSetting(userId ? `slow_u${userId}` : "slow", slow ? "1" : "0");
+export const LANGS: Lang[] = ["en", "de", "fr", "it"];
+/** Alle Profile mit ihren Stimmen und ihrem Tempo (für Vorab-Erzeugung und Profil-Einstellungen). */
+export const userVoices = (userId: number) => ({ voices: Object.fromEntries(LANGS.map((l) => [l, currentVoice(l, userId)])) as Record<Lang, string>, slow: currentSlow(userId) });
 
 /** Tempostufe: 0 normal, 1 langsam, 2 sehr langsam, 3 Diktiertempo (true/false = 1/0 für den Schalter „Langsamer sprechen“). */
 export type Speed = number | boolean;
@@ -292,12 +299,23 @@ export function spokenTexts(): Spoken[] {
  * Aufruf bei: neuer/ergänzter Einheit, Stimmen- oder Tempowechsel, Serverstart.
  */
 export function prewarmAll() {
-  const slow = currentSlow();
-  for (const v of VOICES) if (voiceAvailable(v.id)) synthesize(SAMPLES[v.lang], v.id, slow, true).catch(() => {}); // „Probehören“ zuerst (kurz)
+  // Stimmen und Tempi aller Profile (ohne Doppelte); ohne Profile der globale Wert
+  const ids = (db.prepare(`SELECT id FROM users ORDER BY is_parent, id`).all() as { id: number }[]).map((u) => u.id);
+  const configs = ids.length ? ids.map(userVoices) : [{ voices: Object.fromEntries(LANGS.map((l) => [l, currentVoice(l)])) as Record<Lang, string>, slow: currentSlow() }];
+  for (const slow of new Set(configs.map((c) => c.slow)))
+    for (const v of VOICES) if (voiceAvailable(v.id)) synthesize(SAMPLES[v.lang], v.id, slow, true).catch(() => {}); // „Probehören“ zuerst (kurz)
+  const seen = new Set<string>();
   for (const s of spokenTexts()) {
-    const voice = currentVoice(s.lang);
-    if (!voiceAvailable(voice)) continue;
-    for (const level of s.levels ?? [speedLevel(slow)]) synthesize(s.text, voice, level, true).catch(() => {});
+    for (const c of configs) {
+      const voice = c.voices[s.lang];
+      if (!voiceAvailable(voice)) continue;
+      for (const level of s.levels ?? [speedLevel(c.slow)]) {
+        const k = `${voice}|${level}|${s.text}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        synthesize(s.text, voice, level, true).catch(() => {});
+      }
+    }
   }
 }
 

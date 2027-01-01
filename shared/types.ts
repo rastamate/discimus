@@ -85,7 +85,8 @@ export type Stats = {
 
 /** Fructus (Belohnungsspiel): alle 5000 Lern-XP gibt es Spielrunden (1 Runde = 1 Level, bis 3 Versuche). */
 export type GameSummary = {
-  enabled: boolean; // pro Profil im Elternbereich ausschaltbar
+  enabled: boolean; // pro Profil ausschaltbar (Profil-Einstellungen)
+  preview: boolean; // Elternprofil: spielt ohne Runden und ohne Frucht-XP
   stage: number; // erreichte 5000er-Stufen (Lern-XP)
   learnXp: number; // ohne Serien-Boni und Frucht-XP
   nextAt: number; // Lern-XP für die nächsten Runden

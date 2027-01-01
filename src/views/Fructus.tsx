@@ -3,7 +3,7 @@ import { api, type BonusCard, type GameResult, type GameState } from "../api";
 import { Ic } from "../icons";
 import { Stars } from "../Celebration";
 import { Fruit } from "../game/Fruit";
-import { FructusPreview } from "../game/FructusPill";
+import { FructusPreview, GameUnlock } from "../game/FructusPill";
 import {
   N, adjacent, comboClear, findMove, findRuns, gravity, newBoard, resolveStep, shuffle, stepPoints, swap,
   type Board, type Pos, type Special, type Step,
@@ -34,11 +34,11 @@ export function Fructus({ level }: { level: number | null }) {
       </div>
     );
   const everPlayed = state.levelsDone > 0 || state.fruitXp > 0;
-  if (!state.rounds && !state.activeLevel && !everPlayed) return <Locked state={state} />;
+  if (!state.preview && !state.rounds && !state.activeLevel && !everPlayed) return <Locked state={state} />;
   if (level) {
     const lv = levelById(level);
     const info = state.worlds.flatMap((w) => w.levels).find((l) => l.id === level);
-    const startable = !!info?.reached && (state.activeLevel ? state.activeLevel === level : state.rounds > 0);
+    const startable = !!info?.reached && (state.preview || (state.activeLevel ? state.activeLevel === level : state.rounds > 0));
     if (startable) entered.current = level;
     if (!lv || !info || entered.current !== level)
       return (
@@ -85,6 +85,7 @@ function StarRow({ n, size = 14 }: { n: number; size?: number }) {
 
 function LevelMap({ state }: { state: GameState }) {
   const left = Math.max(0, state.nextAt - state.learnXp);
+  const [demo, setDemo] = useState(false);
   return (
     <div className="fr-map">
       <header className="fr-map-head">
@@ -95,12 +96,19 @@ function LevelMap({ state }: { state: GameState }) {
         </div>
       </header>
       <section className="fr-summary">
-        <div className="fr-chip"><span>Runden</span><b>{state.rounds + (state.activeLevel ? 1 : 0)}</b></div>
+        <div className="fr-chip"><span>Runden</span><b>{state.preview ? "∞" : state.rounds + (state.activeLevel ? 1 : 0)}</b></div>
         <div className="fr-chip"><span>Frucht-XP</span><b>{fmt(state.fruitXp)}</b></div>
         <div className="fr-chip"><span>Sterne</span><b>{state.stars}</b></div>
         <div className="fr-chip"><span>Levels</span><b>{state.levelsDone}</b></div>
       </section>
-      {state.activeLevel ? (
+      {state.preview ? (
+        <div className="card fr-banner">
+          <b>Vorschau (Elternprofil)</b>
+          <span>Alle Levels der ersten Welten sind offen, es braucht keine Runden und es gibt keine Frucht-XP. Die Kinder spielen mit Runden: {state.roundsPerStage} pro {fmt(state.stageXp)} Lern-XP.</span>
+          <button className="btn small-btn" style={{ alignSelf: "flex-start", marginTop: "0.4rem" }} onClick={() => setDemo(true)}><Ic name="sparkles" size={15} /> Freischalt-Popup ansehen</button>
+          {demo && <GameUnlock game={{ ...state, stage: Math.max(1, state.stage), rounds: state.roundsPerStage, activeLevel: null, first: true, unseen: 1 }} onDone={() => setDemo(false)} demo />}
+        </div>
+      ) : state.activeLevel ? (
         <a className="card fr-banner" href={`#/fructus/${state.activeLevel}`}>
           <b>Level {state.activeLevel - (Math.ceil(state.activeLevel / 10) - 1) * 10} in {worldName(Math.ceil(state.activeLevel / 10))} läuft</b>
           <span>noch {state.attemptsLeft} {state.attemptsLeft === 1 ? "Versuch" : "Versuche"} · weiterspielen</span>
@@ -123,7 +131,7 @@ function LevelMap({ state }: { state: GameState }) {
             </div>
             <div className="fr-levels">
               {w.levels.map((l) => {
-                const startable = l.reached && (state.activeLevel ? state.activeLevel === l.id : state.rounds > 0);
+                const startable = l.reached && (state.preview || (state.activeLevel ? state.activeLevel === l.id : state.rounds > 0));
                 const label = <><b>{l.id - (w.world - 1) * 10}</b><StarRow n={l.stars} size={12} /></>;
                 if (!l.reached) return <span key={l.id} className="fr-level off"><Ic name="lock" size={16} /></span>;
                 return startable ? (
@@ -217,6 +225,7 @@ function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number;
     try {
       await api.gameStart(lv.id);
       upd({ phase: "play" });
+      if (state.preview) return;
       onResult(); // Runden oben rechts und im Zustand nachführen
       window.dispatchEvent(new CustomEvent("adjuvo:fruit", { detail: 0 }));
     } catch (e) {
@@ -416,7 +425,7 @@ function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number;
               )}
               <p className="muted">in {lv.moves} Zügen · Sterne ab {lv.stars.map(fmt).join(" / ")} Punkten</p>
               <Legend />
-              <p className="fr-cost">{running ? `Versuch ${attemptNo} von ${ATTEMPTS_PER_ROUND}` : `Kostet 1 Runde · du hast ${roundsText(state.rounds)}`}</p>
+              <p className="fr-cost">{state.preview ? "Vorschau: keine Runde nötig" : running ? `Versuch ${attemptNo} von ${ATTEMPTS_PER_ROUND}` : `Kostet 1 Runde · du hast ${roundsText(state.rounds)}`}</p>
               {startErr && <p className="error">{startErr}</p>}
               <button className="btn primary fr-go" onClick={begin}>Los geht’s</button>
             </div>
@@ -483,11 +492,11 @@ function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number;
                 ))}
               </div>
               <p><b>{fmt(st.score)}</b> Punkte{st.moves > 0 ? ` (inkl. ${st.moves} × ${POINTS_PER_MOVE_LEFT} für übrige Züge)` : ""}</p>
-              {result && (result.xp > 0 ? <p className="cele-bonus">+{result.xp} Frucht-XP</p> : <p className="muted small">Keine neuen Sterne, deshalb keine Frucht-XP.</p>)}
-              {result && <p className="fr-cost">{roundsLeft > 0 ? `Noch ${roundsText(roundsLeft)}` : "Das war deine letzte Runde. Weiterlernen bringt neue!"}</p>}
+              {result && (result.preview ? <p className="muted small">Vorschau: Frucht-XP gibt es nur in Kinder-Profilen.</p> : result.xp > 0 ? <p className="cele-bonus">+{result.xp} Frucht-XP</p> : <p className="muted small">Keine neuen Sterne, deshalb keine Frucht-XP.</p>)}
+              {result && !result.preview && <p className="fr-cost">{roundsLeft > 0 ? `Noch ${roundsText(roundsLeft)}` : "Das war deine letzte Runde. Weiterlernen bringt neue!"}</p>}
               <div className="row gap center">
                 <a className="btn" href="#/fructus">Levelkarte</a>
-                {result && roundsLeft > 0 && nextLv && <a className="btn primary" href={`#/fructus/${lv.id + 1}`}>Nächstes Level</a>}
+                {result && (result.preview || roundsLeft > 0) && nextLv && <a className="btn primary" href={`#/fructus/${lv.id + 1}`}>Nächstes Level</a>}
               </div>
             </div>
           </div>
@@ -499,7 +508,7 @@ function Play({ lv, best, state, onRetry, onResult }: { lv: Level; best: number;
               <h2 className="fr-title">Knapp daneben</h2>
               {result && !result.roundOver ? (
                 <>
-                  <p className="muted">Du hast noch {result.attemptsLeft} {result.attemptsLeft === 1 ? "Versuch" : "Versuche"} in dieser Runde.</p>
+                  <p className="muted">{result.preview ? "Vorschau: beliebig viele Versuche." : `Du hast noch ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "Versuch" : "Versuche"} in dieser Runde.`}</p>
                   <div className="row gap center">
                     <a className="btn" href="#/fructus">Später</a>
                     <button className="btn primary" onClick={onRetry}><Ic name="refresh" size={16} /> Nochmal</button>

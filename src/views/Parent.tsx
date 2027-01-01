@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, unlockWith } from "../api";
+import { api, unlockWith, type User } from "../api";
+import { ProfileDialog, gameLine } from "../ProfileDialog";
 import { Ic } from "../icons";
 import { subjectOrDefault } from "../../shared/subjects";
 
@@ -32,7 +33,6 @@ export function ParentGate({ children, inline }: { children: ReactNode; inline?:
 }
 
 const fmtWeek = (iso: string) => `${iso.slice(8)}.${iso.slice(5, 7)}.`;
-const PRESETS = [0, 500, 1000, 1500, 2000, 2500, 3000];
 
 type Ov = Awaited<ReturnType<typeof api.parentOverview>>;
 
@@ -46,16 +46,11 @@ export function Parent() {
     load();
     api.parentStatus().then((s) => setPinSet(s.hasPin)).catch(() => {});
   }, []);
-  async function saveFructus(b: { userId: number; enabled?: boolean; gift?: number }) {
-    await api.setFructus(b);
-    load();
-    window.dispatchEvent(new Event("adjuvo:fruit")); // Kopfleiste neu laden
-  }
-
-  async function setGoal(userId: number, goal: number) {
-    await api.setGoal(userId, Math.max(0, Math.min(20000, goal)));
-    load();
-  }
+  const [users, setUsers] = useState<User[]>([]);
+  const [editing, setEditing] = useState<User | null>(null);
+  useEffect(() => {
+    api.users().then(setUsers).catch(() => {});
+  }, [ov]);
 
   if (err) return <p className="error">{err}</p>;
   if (!ov) return <p className="muted">Lädt …</p>;
@@ -66,10 +61,10 @@ export function Parent() {
         <h1 style={{ margin: 0 }}>Eltern-Bereich</h1>
         {pinSet && <button className="btn" onClick={() => api.parentLock().then(() => (location.hash = "#/"))}><Ic name="lock" size={16} /> Jetzt sperren</button>}
       </div>
-      <p className="muted">Wochenziel in XP pro Kind (Woche von Montag bis Sonntag). Die Kinder sehen den Balken bei «Mein Fortschritt». Serien-Boni zählen nicht mit.</p>
+      <p className="muted">Übersicht pro Kind (Woche von Montag bis Sonntag). Wochenziel, Stimmen, Fructus und alles Weitere stellst du über «Einstellungen» beim Kind ein. Serien-Boni und Frucht-XP zählen nicht mit.</p>
       {!pinSet && <p className="card notice"><Ic name="lock" size={16} /> Es ist noch keine Eltern-PIN gesetzt, alle können alles ändern. Du legst sie unter <a href="#/settings">Einstellungen</a> fest.</p>}
 
-      {ov.users.length === 0 && <p className="card notice">Alle Profile sind als Elternteil markiert. Markiere unter Einstellungen «Wer lernt?» mindestens ein Kind-Profil (Schloss aus).</p>}
+      {ov.users.length === 0 && <p className="card notice">Alle Profile sind als Elternteil markiert. Stelle unter Einstellungen → Profile bei mindestens einem Profil die Rolle «Kind» ein.</p>}
       {ov.users.map((u) => {
         const now = u.weeks[u.weeks.length - 1];
         const pct = u.goal ? Math.min(100, Math.round((now.xp / u.goal) * 100)) : 0;
@@ -80,22 +75,14 @@ export function Parent() {
               <span className="avatar" style={{ ["--c" as string]: u.color }}>{u.name.charAt(0).toUpperCase()}</span>
               <strong style={{ fontSize: "1.2rem" }}>{u.name}</strong>
               <span className="muted small">{u.days} {u.days === 1 ? "Lerntag" : "Lerntage"} diese Woche</span>
+              <button className="btn small-btn parent-edit" onClick={() => setEditing(users.find((x) => x.id === u.id) ?? null)} disabled={!users.length}><Ic name="sliders" size={15} /> Einstellungen</button>
             </div>
 
             <div className="goal-line">
-              <span><b>{now.xp}</b> {u.goal ? `von ${u.goal} XP` : "XP diese Woche"}</span>
+              <span><b>{now.xp}</b> {u.goal ? `von ${u.goal} XP (Wochenziel)` : "XP diese Woche · kein Wochenziel"}</span>
               {u.goal > 0 && <b>{pct} %</b>}
             </div>
             <div className="bar goal-bar"><div style={{ width: `${pct}%`, background: pct >= 100 ? "var(--good)" : undefined }} /></div>
-
-            <div className="chips" style={{ margin: "0.8rem 0" }}>
-              <span className="muted small" style={{ alignSelf: "center" }}>Ziel:</span>
-              {PRESETS.map((g) => (
-                <button key={g} className={"chip pick" + (u.goal === g ? " on" : "")} onClick={() => setGoal(u.id, g)}>{g === 0 ? "kein Ziel" : g}</button>
-              ))}
-              <input className="goal-input" type="number" min={0} max={20000} step={50} placeholder="eigenes" defaultValue={PRESETS.includes(u.goal) ? "" : u.goal}
-                onBlur={(e) => e.target.value !== "" && setGoal(u.id, Number(e.target.value))} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
-            </div>
 
             <div className="weeks">
               {u.weeks.map((w, i) => (
@@ -107,19 +94,9 @@ export function Parent() {
               ))}
             </div>
 
-            <div className="parent-fructus">
-              <label className="toggle">
-                <span>
-                  <b>Fructus</b> (Belohnungsspiel)
-                  <span className="muted small"> · {u.game.enabled ? `${u.game.rounds + (u.game.activeLevel ? 1 : 0)} Runden, ${u.game.levelsDone} Levels, ${u.game.fruitXp} Frucht-XP · nächste Runden bei ${u.game.nextAt.toLocaleString("de-CH")} Lern-XP` : "ausgeschaltet"}</span>
-                </span>
-                <input type="checkbox" checked={u.game.enabled} onChange={(e) => saveFructus({ userId: u.id, enabled: e.target.checked })} />
-                <span className="switch" />
-              </label>
-              {u.game.enabled && (
-                <button className="btn small-btn" onClick={() => saveFructus({ userId: u.id, gift: 2 })}><Ic name="sparkles" size={15} /> +2 Runden schenken</button>
-              )}
-            </div>
+            <p className="muted small parent-fructus">
+              <b>Fructus:</b> {u.game.enabled ? `${gameLine(u.game.rounds + (u.game.activeLevel ? 1 : 0), u.game.levelsDone, u.game.fruitXp)} · nächste Runden bei ${u.game.nextAt.toLocaleString("de-CH")} Lern-XP` : "ausgeschaltet"}
+            </p>
 
             {u.subjects.length > 0 && (
               <div className="chips" style={{ marginTop: "0.8rem" }}>
@@ -132,7 +109,7 @@ export function Parent() {
           </div>
         );
       })}
-
+      {editing && <ProfileDialog user={editing} canDelete={users.length > 1} onClose={() => setEditing(null)} onSaved={load} />}
     </>
   );
 }

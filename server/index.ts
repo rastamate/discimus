@@ -9,10 +9,10 @@ import { db, streak, dayStr, addDays, setSetting, getSetting, defaultUserId, use
 import { analyzeImages, normalizeDraft } from "./analyze";
 import { MAX_PAGES } from "../shared/limits";
 import { queueGrammar, resumeGrammar } from "./grammar";
-import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
+import { synthesize, prewarmAll, restartPrewarm, purgeOrphans, ttsPending, setVoice, setSlow, userVoices, LANGS, langOf as langOfVoice, VOICES, SAMPLES, isVoice, voiceAvailable, currentVoice, currentSlow } from "./tts";
 import { weekendPause } from "./progress";
-import { registerParent } from "./parent";
-import { registerGame } from "./game";
+import { registerParent, goalOf } from "./parent";
+import { registerGame, gameEnabled, parentGameInfo } from "./game";
 import { SUBJECT_LIST, DEFAULT_ENABLED, subjectOrDefault as subjectConfigFor } from "../shared/subjects";
 import type { Card, Draft, GrammarItem, Overview, UnitDetail } from "../shared/types";
 
@@ -105,8 +105,16 @@ const COLORS = ["#ef5a33", "#14a394", "#8b6cf0", "#4f9dff", "#e0a100", "#d9488f"
 
 app.get("/api/stats", async (req) => statsFor(userOf(req)));
 
+/** Profile mit allen profilbezogenen Einstellungen (Stimmen, Tempo, Fructus, Wochenziel). */
 app.get("/api/users", async () =>
-  (db.prepare(`SELECT id, name, color, is_parent FROM users ORDER BY id`).all() as { id: number; name: string; color: string; is_parent: number }[]).map(({ is_parent, ...u }) => ({ ...u, isParent: !!is_parent })),
+  (db.prepare(`SELECT id, name, color, is_parent FROM users ORDER BY id`).all() as { id: number; name: string; color: string; is_parent: number }[]).map(({ is_parent, ...u }) => ({
+    ...u,
+    isParent: !!is_parent,
+    gameEnabled: gameEnabled(u.id),
+    game: parentGameInfo(u.id),
+    goal: goalOf(u.id),
+    ...userVoices(u.id),
+  })),
 );
 
 app.post("/api/users", async (req, reply) => {
@@ -121,13 +129,32 @@ app.post("/api/users", async (req, reply) => {
 app.put("/api/users/:id", async (req, reply) => {
   const id = Number((req.params as { id: string }).id);
   if (!userExists(id)) return reply.code(404).send({ error: "Profil nicht gefunden." });
-  const b = (req.body ?? {}) as { name?: string; isParent?: boolean };
-  if (b.name !== undefined) {
-    const name = String(b.name).trim().slice(0, 30);
-    if (!name) return reply.code(400).send({ error: "Bitte einen Namen eingeben." });
-    db.prepare(`UPDATE users SET name = ? WHERE id = ?`).run(name, id);
+  const b = (req.body ?? {}) as { name?: string; isParent?: boolean; color?: string; gameEnabled?: boolean; goal?: number; voices?: Record<string, string>; slow?: boolean };
+  // erst alles prüfen, dann schreiben (kein halb gespeichertes Profil)
+  const name = b.name !== undefined ? String(b.name).trim().slice(0, 30) : undefined;
+  if (name !== undefined && !name) return reply.code(400).send({ error: "Bitte einen Namen eingeben." });
+  if (b.color !== undefined && !/^#[0-9a-f]{6}$/i.test(String(b.color))) return reply.code(400).send({ error: "Ungültige Farbe." });
+  const goal = b.goal !== undefined ? Math.round(Number(b.goal)) : undefined;
+  if (goal !== undefined && (!Number.isFinite(goal) || goal < 0 || goal > 20000)) return reply.code(400).send({ error: "Ungültiges Ziel (0 bis 20000 XP)." });
+  const voiceChanges: string[] = [];
+  if (b.voices && typeof b.voices === "object") {
+    for (const [lang, raw] of Object.entries(b.voices)) {
+      const v = String(raw);
+      if (!LANGS.includes(lang as (typeof LANGS)[number])) return reply.code(400).send({ error: "Unbekannte Sprache" });
+      if (v === currentVoice(lang as (typeof LANGS)[number], id)) continue; // unverändert
+      if (!isVoice(v) || !voiceAvailable(v) || langOfVoice(v) !== lang) return reply.code(400).send({ error: "Unbekannte Stimme" });
+      voiceChanges.push(v);
+    }
   }
+  if (name !== undefined) db.prepare(`UPDATE users SET name = ? WHERE id = ?`).run(name, id);
+  if (b.color !== undefined) db.prepare(`UPDATE users SET color = ? WHERE id = ?`).run(b.color, id);
   if (b.isParent !== undefined) db.prepare(`UPDATE users SET is_parent = ? WHERE id = ?`).run(b.isParent ? 1 : 0, id);
+  if (b.gameEnabled !== undefined) setSetting(`game_off_${id}`, b.gameEnabled ? "0" : "1");
+  if (goal !== undefined) setSetting(`goal_${id}`, String(goal));
+  for (const v of voiceChanges) setVoice(v, id);
+  let tts = voiceChanges.length > 0;
+  if (b.slow !== undefined && b.slow !== currentSlow(id)) (setSlow(!!b.slow, id), (tts = true));
+  if (tts) restartPrewarm(); // neue Stimme/neues Tempo für dieses Profil vorbereiten
   return { ok: true };
 });
 
@@ -393,7 +420,8 @@ app.post("/api/grammar/:id/review", async (req, reply) => {
 });
 
 app.post("/api/settings/reset-xp", async (req) => {
-  const uid = userOf(req);
+  const target = Number((req.body as { userId?: number } | null)?.userId);
+  const uid = Number.isInteger(target) && userExists(target) ? target : userOf(req);
   db.prepare(`DELETE FROM activity WHERE user_id = ?`).run(uid);
   resetProgress(uid);
   db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(uid);
@@ -474,10 +502,11 @@ app.post("/api/subjects/:subject/sessions", async (req) => {
 });
 
 // ---- Sprachausgabe (Kokoro, lokal) ----
-app.get("/api/settings", async () => ({
-  voice: currentVoice("en"),
-  current: Object.fromEntries((["en", "de", "fr", "it"] as const).map((l) => [l, currentVoice(l)])),
-  slow: currentSlow(),
+// Stimme und Tempo gelten für das aktive Profil (x-user)
+app.get("/api/settings", async (req) => ({
+  voice: currentVoice("en", userOf(req)),
+  current: Object.fromEntries(LANGS.map((l) => [l, currentVoice(l, userOf(req))])),
+  slow: currentSlow(userOf(req)),
   weekendPause: weekendPause(),
   samples: SAMPLES,
   enabled: enabledSubjects(),
@@ -497,13 +526,14 @@ app.put("/api/settings", async (req, reply) => {
   if (b.books && typeof b.books === "object") {
     for (const [id, v] of Object.entries(b.books)) if (SUBJECTS.has(id)) setSetting(`book_${id}`, String(v ?? "").trim().slice(0, 80));
   }
+  const uid = userOf(req);
   if (b.voice !== undefined) {
     if (!isVoice(b.voice) || !voiceAvailable(b.voice)) return reply.code(400).send({ error: "Unbekannte Stimme" });
-    setVoice(b.voice);
+    setVoice(b.voice, uid);
   }
-  if (b.slow !== undefined) setSetting("slow", b.slow ? "1" : "0");
-  restartPrewarm(); // neue Stimme/neues Tempo: alles im Hintergrund vorbereiten
-  return { voice: currentVoice("en"), slow: currentSlow(), enabled: enabledSubjects() };
+  if (b.slow !== undefined) setSlow(b.slow, uid);
+  if (b.voice !== undefined || b.slow !== undefined) restartPrewarm(); // neue Stimme/neues Tempo: im Hintergrund vorbereiten
+  return { voice: currentVoice("en", uid), slow: currentSlow(uid), enabled: enabledSubjects() };
 });
 
 app.get("/api/tts", async (req, reply) => {

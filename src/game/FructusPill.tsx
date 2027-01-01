@@ -6,7 +6,7 @@ import { ATTEMPTS_PER_ROUND, GAME_STAGE_XP } from "../../shared/game-levels";
 import type { GameSummary } from "../../shared/types";
 
 const fmt = (n: number) => n.toLocaleString("de-CH");
-export const canPlay = (g: GameSummary) => g.enabled && (g.rounds > 0 || !!g.activeLevel);
+export const canPlay = (g: GameSummary) => g.enabled && (g.preview || g.rounds > 0 || !!g.activeLevel);
 
 /** Pille oben rechts: Frucht-XP und Runden mit wippender Kirsche. Ohne Runden → Vorschau. Ausgeschaltet → nichts. */
 export function FructusPill({ game }: { game: GameSummary }) {
@@ -40,11 +40,11 @@ export function FructusPill({ game }: { game: GameSummary }) {
           e.preventDefault();
           setOpen(true);
         }}
-        title={play ? `Fructus: ${rounds} ${rounds === 1 ? "Runde" : "Runden"} bereit` : `Nächste Spielrunden bei ${fmt(game.nextAt)} Lern-XP`}
+        title={game.preview ? "Fructus-Vorschau (Elternprofil)" : play ? `Fructus: ${rounds} ${rounds === 1 ? "Runde" : "Runden"} bereit` : `Nächste Spielrunden bei ${fmt(game.nextAt)} Lern-XP`}
       >
         <span className="cherry-swing"><Fruit k={0} size={20} /></span>
         <b>{fmt(game.fruitXp)}</b>
-        {play ? <span className="pill-rounds">{rounds} {rounds === 1 ? "Runde" : "Runden"}</span> : <span className="pill-unit">Frucht-XP</span>}
+        {game.preview ? <span className="pill-rounds">Vorschau</span> : play ? <span className="pill-rounds">{rounds} {rounds === 1 ? "Runde" : "Runden"}</span> : <span className="pill-unit">Frucht-XP</span>}
         {bump > 0 && <span className="fruit-plus">+{bump}</span>}
       </a>
       {open && <FructusPreview game={game} onClose={() => setOpen(false)} />}
@@ -112,9 +112,9 @@ export function FructusPreview({ game, onClose }: { game: GameSummary; onClose: 
 }
 
 /** Grosses Popup, wenn eine neue 5000er-Stufe erreicht ist (neue Runden). Einmal pro Stufe. */
-export function GameUnlock({ game, onDone }: { game: GameSummary; onDone: () => void }) {
+export function GameUnlock({ game, onDone, demo }: { game: GameSummary; onDone: () => void; demo?: boolean }) {
   const close = (play: boolean) => {
-    api.gameSeen().catch(() => {});
+    if (!demo) api.gameSeen().catch(() => {});
     onDone();
     if (play) location.hash = "#/fructus";
   };

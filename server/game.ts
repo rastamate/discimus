@@ -14,12 +14,12 @@ export const learnXp = (userId: number) =>
   sum(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject NOT IN (?, ?)`, userId, BONUS, GAME);
 export const fruitXp = (userId: number) => sum(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject = ?`, userId, GAME);
 
-/** Pro Profil ausschaltbar (Elternbereich). Standard: Kinder an, Elternprofile aus. */
-export function gameEnabled(userId: number): boolean {
-  const v = getSetting(`game_off_${userId}`);
-  if (v !== undefined) return v !== "1";
-  return !(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(userId) as { is_parent: number } | undefined)?.is_parent;
-}
+/** Pro Profil ausschaltbar (Profil-Einstellungen). Standard: an. */
+export const gameEnabled = (userId: number) => getSetting(`game_off_${userId}`) !== "1";
+
+/** Elternprofile spielen im Vorschau-Modus: ohne Runden, alle Levels der ersten Welten offen, keine Frucht-XP. */
+export const PREVIEW_WORLDS = 3;
+export const isPreview = (userId: number) => !!(db.prepare(`SELECT is_parent FROM users WHERE id = ?`).get(userId) as { is_parent: number } | undefined)?.is_parent;
 
 type Credit = { granted: number; rounds: number; active: number | null; attempts: number };
 
@@ -54,8 +54,9 @@ function progressOf(userId: number): Map<number, { stars: number; best: number }
   return new Map(rows.map((r) => [r.level, { stars: r.stars, best: r.best }]));
 }
 
-/** Freigespielt: erstes Level oder Vorgänger bestanden (Welten haben keine eigene Sperre). */
-const reached = (level: number, prog: Map<number, { stars: number }>) => !!levelById(level) && (level === 1 || (prog.get(level - 1)?.stars ?? 0) > 0);
+/** Freigespielt: erstes Level oder Vorgänger bestanden (Welten haben keine eigene Sperre). Vorschau: erste Welten komplett. */
+const reached = (level: number, prog: Map<number, { stars: number }>, preview = false) =>
+  !!levelById(level) && (level === 1 || (prog.get(level - 1)?.stars ?? 0) > 0 || (preview && level <= PREVIEW_WORLDS * LEVELS_PER_WORLD));
 
 export function gameSummary(userId: number): GameSummary {
   const c = credit(userId);
@@ -64,6 +65,7 @@ export function gameSummary(userId: number): GameSummary {
   const seen = seenStage(userId);
   return {
     enabled,
+    preview: isPreview(userId),
     stage: c.stage,
     learnXp: c.learn,
     nextAt: (c.stage + 1) * GAME_STAGE_XP,
@@ -73,7 +75,7 @@ export function gameSummary(userId: number): GameSummary {
     activeLevel: c.active,
     attemptsLeft: c.active ? ATTEMPTS_PER_ROUND - c.attempts : 0,
     fruitXp: fruitXp(userId),
-    unseen: enabled && c.stage >= 1 && c.stage > (seen ?? 0) ? c.stage : 0,
+    unseen: enabled && !isPreview(userId) && c.stage >= 1 && c.stage > (seen ?? 0) ? c.stage : 0,
     first: seen === undefined,
     levelsDone: [...prog.values()].filter((p) => p.stars > 0).length,
     stars: [...prog.values()].reduce((n, p) => n + p.stars, 0),
@@ -96,7 +98,7 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
     // Welten bis zur Front (erstes nicht geschafftes Level) plus eine als Ausblick
     let front = 1;
     while (reached(front + 1, prog) && front < 10000) front++;
-    const lastWorld = Math.ceil(front / LEVELS_PER_WORLD) + 1;
+    const lastWorld = Math.max(Math.ceil(front / LEVELS_PER_WORLD) + 1, s.preview ? PREVIEW_WORLDS : 0);
     const worlds = Array.from({ length: lastWorld }, (_, i) => {
       const w = i + 1;
       return {
@@ -105,7 +107,7 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
         levels: Array.from({ length: LEVELS_PER_WORLD }, (_, j) => {
           const id = (w - 1) * LEVELS_PER_WORLD + j + 1;
           const p = prog.get(id);
-          return { id, stars: p?.stars ?? 0, best: p?.best ?? 0, reached: reached(id, prog) };
+          return { id, stars: p?.stars ?? 0, best: p?.best ?? 0, reached: reached(id, prog, s.preview) };
         }),
       };
     });
@@ -124,7 +126,9 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
     const uid = userOf(req);
     if (!gameEnabled(uid)) return reply.code(403).send(off);
     const level = Number((req.body as { level?: number } | null)?.level);
-    if (!reached(level, progressOf(uid))) return reply.code(400).send({ error: "Dieses Level ist noch gesperrt." });
+    const preview = isPreview(uid);
+    if (!reached(level, progressOf(uid), preview)) return reply.code(400).send({ error: "Dieses Level ist noch gesperrt." });
+    if (preview) return { attempt: 1, attemptsLeft: ATTEMPTS_PER_ROUND, rounds: 0, preview: true }; // Vorschau: keine Runden
     const c = credit(uid);
     if (c.active === level) {
       if (c.attempts >= ATTEMPTS_PER_ROUND) return reply.code(400).send({ error: "Keine Versuche mehr in dieser Runde." });
@@ -148,23 +152,24 @@ export function registerGame(app: FastifyInstance, userOf: UserOf) {
     const b = (req.body ?? {}) as { level?: number; score?: number; goalMet?: boolean };
     const level = Number(b.level);
     const lv = levelById(level);
+    const preview = isPreview(uid);
     const c = credit(uid);
-    if (!lv || c.active !== level) return reply.code(400).send({ error: "Für dieses Level läuft keine Runde." });
+    if (!lv || (preview ? !reached(level, progressOf(uid), true) : c.active !== level)) return reply.code(400).send({ error: "Für dieses Level läuft keine Runde." });
     const won = !!b.goalMet;
-    const done = won || c.attempts >= ATTEMPTS_PER_ROUND;
-    if (done) saveCredit(uid, { rounds: c.rounds, active: null, attempts: 0 });
-    if (!won) return { stars: 0, newBest: false, xp: 0, roundOver: done, attemptsLeft: done ? 0 : ATTEMPTS_PER_ROUND - c.attempts, rounds: c.rounds };
+    const done = preview || won || c.attempts >= ATTEMPTS_PER_ROUND;
+    if (done && !preview) saveCredit(uid, { rounds: c.rounds, active: null, attempts: 0 });
+    if (!won) return { stars: 0, newBest: false, xp: 0, roundOver: !preview && done, attemptsLeft: preview ? ATTEMPTS_PER_ROUND : done ? 0 : ATTEMPTS_PER_ROUND - c.attempts, rounds: c.rounds, preview };
     const score = Math.max(0, Math.min(100000, Math.round(Number(b.score) || 0)));
     const stars = starsFor(lv, score, true);
     const before = progressOf(uid).get(level)?.stars ?? 0;
-    const xp = Math.max(0, XP_FOR_STARS[stars] - XP_FOR_STARS[before]);
+    const xp = preview ? 0 : Math.max(0, XP_FOR_STARS[stars] - XP_FOR_STARS[before]); // Vorschau: keine Frucht-XP
     db.prepare(
       `INSERT INTO game_progress (user_id, level, stars, best_score, plays) VALUES (?, ?, ?, ?, 1)
        ON CONFLICT(user_id, level) DO UPDATE SET plays = plays + 1, ts = datetime('now'),
          stars = MAX(stars, excluded.stars), best_score = MAX(best_score, excluded.best_score)`,
     ).run(uid, level, stars, score);
     if (xp > 0) addXp(uid, GAME, xp);
-    return { stars, newBest: stars > before, xp, roundOver: true, attemptsLeft: 0, rounds: c.rounds };
+    return { stars, newBest: stars > before, xp, roundOver: !preview, attemptsLeft: 0, rounds: c.rounds, preview };
   });
 
   /** Bonus-Frage: eine zufällige fällige (sonst beliebige) Karte mit vier Antworten. Verändert den Lernplan nicht. */

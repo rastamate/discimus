@@ -16,11 +16,12 @@ export type Settings = {
 export type GameState = GameSummary & {
   worlds: { world: number; name: string; levels: { id: number; stars: number; best: number; reached: boolean }[] }[];
 };
-export type GameResult = { stars: number; newBest: boolean; xp: number; roundOver: boolean; attemptsLeft: number; rounds: number };
+export type GameResult = { stars: number; newBest: boolean; xp: number; roundOver: boolean; attemptsLeft: number; rounds: number; preview?: boolean };
 export type ParentGame = { enabled: boolean; rounds: number; activeLevel: number | null; fruitXp: number; levelsDone: number; nextAt: number; learnXp: number };
 export type BonusCard = { id: number; subject: string; prompt: string; answer: string; options: string[] };
 
-export type User = { id: number; name: string; color: string; isParent: boolean };
+export type User = { id: number; name: string; color: string; isParent: boolean; gameEnabled: boolean; game: ParentGame; goal: number; voices: Record<string, string>; slow: boolean };
+export type UserPatch = Partial<Pick<User, "name" | "color" | "isParent" | "gameEnabled" | "goal" | "voices" | "slow">>;
 
 /** Aktives Profil dieses Geräts (kein Login: nur eine Auswahl, im Browser gemerkt). */
 export const userStore = {
@@ -28,7 +29,11 @@ export const userStore = {
     const v = Number(localStorage.getItem("adjuvo.user"));
     return Number.isInteger(v) && v > 0 ? v : null;
   },
-  set: (id: number) => localStorage.setItem("adjuvo.user", String(id)),
+  set: (id: number) => {
+    const changed = localStorage.getItem("adjuvo.user") !== String(id);
+    localStorage.setItem("adjuvo.user", String(id));
+    if (changed) window.dispatchEvent(new Event("adjuvo:settings")); // Stimmen/Tempo des Profils neu laden
+  },
 };
 
 /** Entsperr-Token der Eltern-PIN (gilt serverseitig 15 Minuten ab letzter Benutzung). */
@@ -132,7 +137,7 @@ export const api = {
   },
   grammarReview: (id: number, correct: boolean) => req<{ xp: number }>(`/api/grammar/${id}/review`, json({ correct })),
   grammarGenerate: (unitId: number) => req<{ ok: true }>(`/api/units/${unitId}/grammar/generate`, { method: "POST" }),
-  resetXp: () => req<{ ok: true }>(`/api/settings/reset-xp`, { method: "POST" }),
+  resetXp: (userId?: number) => req<{ ok: true }>(`/api/settings/reset-xp`, json({ userId })),
   stats: () => req<Stats>(`/api/stats`),
   parentStatus: () => req<{ hasPin: boolean; unlocked: boolean; minutes: number }>(`/api/parent/status`),
   parentLock: async () => {
@@ -158,6 +163,7 @@ export const api = {
   addUser: (name: string) => req<User>(`/api/users`, json({ name })),
   renameUser: (id: number, name: string) => req<{ ok: true }>(`/api/users/${id}`, { ...json({ name }), method: "PUT" }),
   setParentFlag: (id: number, isParent: boolean) => req<{ ok: true }>(`/api/users/${id}`, { ...json({ isParent }), method: "PUT" }),
+  updateUser: (id: number, patch: UserPatch) => req<{ ok: true }>(`/api/users/${id}`, { ...json(patch), method: "PUT" }),
   deleteUser: (id: number) => req<{ ok: true }>(`/api/users/${id}`, { method: "DELETE" }),
   settings: () => req<Settings>(`/api/settings`),
   saveSettings: (b: { voice?: string; slow?: boolean; weekendPause?: boolean; subjects?: string[]; books?: Record<string, string> }) => req<{ voice: string; slow: boolean; enabled: string[] }>(`/api/settings`, { ...json(b), method: "PUT" }),

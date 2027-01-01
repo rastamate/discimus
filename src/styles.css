@@ -934,3 +934,12 @@ a.pill:hover { border-color: var(--accent); }
   .pdlg-foot .btn { flex: 1; }
   .profile-row { flex-wrap: wrap; }
 }
+
+/* Fächer-Seite */
+.subj-lock { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.subj-lock .btn { margin-left: auto; }
+.subj-grid.locked .subj-main { cursor: default; }
+.subj-grid.locked .subj-main:disabled { opacity: 1; }
+.subj-grid.locked .book-input { background: transparent; }
+.sheet-manage { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.9rem; padding: 0.6rem; border-radius: 12px; border: 2px dashed var(--border); color: var(--muted); font-weight: 700; text-decoration: none; }
+.sheet-manage.on, .sheet-manage:hover { color: var(--accent); border-color: var(--accent); }

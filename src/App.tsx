@@ -5,6 +5,7 @@ import { UnitView } from "./views/UnitView";
 import { Study } from "./views/Study";
 import { Mobile } from "./views/Mobile";
 import { Settings } from "./views/Settings";
+import { Subjects } from "./views/Subjects";
 import { WhoPicker } from "./WhoPicker";
 import { DialogHost } from "./Dialog";
 import { NewUnit } from "./views/NewUnit";
@@ -126,10 +127,12 @@ export function App() {
   const inStats = subject === "stats";
   const inParent = subject === "parent";
   const inFructus = subject === "fructus";
-  const activeSubject = inSettings || inStats || inParent || inFructus ? lastSubject() : subject;
+  const inSubjects = subject === "subjects";
+  const activeSubject = inSettings || inStats || inParent || inFructus || inSubjects ? lastSubject() : subject;
 
   let view;
   if (inSettings) view = <Settings />;
+  else if (inSubjects) view = <Subjects />;
   else if (inParent) view = <ParentGate><Parent /></ParentGate>;
   else if (inStats) view = <Progress />;
   else if (inFructus) view = <Fructus key={key} level={parts[1] ? Number(parts[1]) : null} />;
@@ -182,7 +185,11 @@ export function App() {
             );
           })}
         </div>
-        <a className={"subject small-link first" + (inStats ? " active" : "")} href="#/stats">
+        <a className={"subject small-link first" + (inSubjects ? " active" : "")} href="#/subjects">
+          <span className="badge" style={{ ["--c" as string]: "#14a394" }}><Ic name="books" size={18} /></span>
+          <span className="label">Fächer</span>
+        </a>
+        <a className={"subject small-link" + (inStats ? " active" : "")} href="#/stats">
           <span className="badge" style={{ ["--c" as string]: "#e0a100" }}><Ic name="trophy" size={18} /></span>
           <span className="label">Mein Fortschritt</span>
         </a>
@@ -195,7 +202,7 @@ export function App() {
           <span className="label">Einstellungen</span>
         </a>
       </nav>
-      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSettings ? "settings" : inStats || inFructus ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
+      <MobileNav enabled={enabled} subject={activeSubject} page={page} where={inSubjects ? "subjects" : inSettings ? "settings" : inStats || inFructus ? "stats" : inParent ? "parent" : "subject"} routeKey={key} />
       <main className="main">
         <TopStats routeKey={key} />
         {view}

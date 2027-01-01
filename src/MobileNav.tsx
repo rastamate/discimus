@@ -9,7 +9,7 @@ type Props = {
   subject: string;
   /** Aktuelle Seite innerhalb des Fachs, z. B. „new“ */
   page?: string;
-  where: "subject" | "stats" | "parent" | "settings";
+  where: "subject" | "stats" | "parent" | "settings" | "subjects";
   routeKey: string;
 };
 
@@ -84,6 +84,7 @@ export function MobileNav({ enabled, subject, page, where, routeKey }: Props) {
                 </a>
               ))}
             </div>
+            <a className={"sheet-manage" + (where === "subjects" ? " on" : "")} href="#/subjects"><Ic name="books" size={18} /> Fächer auswählen</a>
           </div>
         </div>
       )}

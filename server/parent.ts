@@ -97,8 +97,8 @@ export function registerParent(app: FastifyInstance, userExists: (id: number) =>
     if (!valid(req.headers["x-parent"])) return reply.code(403).send({ error: "Dafür brauchst du die Eltern-PIN.", code: "parent" });
   });
 
-  // Einstellungen: Stimme, Tempo, Fächer und Lehrmittel sind frei; die Lernpause (weekendPause) braucht die PIN
-  const OPEN_SETTINGS = new Set(["voice", "slow", "subjects", "books"]);
+  // Einstellungen: Stimme und Tempo sind frei (pro Profil); Fächer, Lehrmittel und Lernpause gelten für alle und brauchen die PIN
+  const OPEN_SETTINGS = new Set(["voice", "slow"]);
   app.addHook("preHandler", async (req, reply) => {
     if (req.method !== "PUT" || req.url.split("?")[0] !== "/api/settings") return;
     const open = Object.keys((req.body ?? {}) as object).every((k) => OPEN_SETTINGS.has(k));

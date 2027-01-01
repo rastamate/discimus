@@ -255,7 +255,7 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved, self = false,
             <p className="muted small">
               {isParent
                 ? "Elternteil: braucht eine eigene PIN. Diese PIN öffnet den Eltern-Bereich, die Fächer und jedes Profil. Kein Wochenziel; Fructus wahlweise als Vorschau (alles offen, ohne Runden) oder live wie ein Kind."
-                : `Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle ${fmt(user?.game.stageXp ?? 5000)} Lern-XP (einstellbar im Eltern-Bereich).`}
+                : `Kind: Wochenziel möglich, erscheint in der Übersicht im Eltern-Bereich. Fructus-Runden gibt es alle ${fmt(user?.game.stageXp ?? 5000)} XP (einstellbar im Eltern-Bereich).`}
             </p>
             {needPin && (
               <div className="pin-pair">
@@ -314,7 +314,7 @@ export function ProfileDialog({ user, canDelete, onClose, onSaved, self = false,
           ) : (
             <>
               <div className="pdlg-label">Fructus</div>
-              <p className="pdlg-info">{fructusLine}{gameEnabled && <span className="muted small"> · neue Runden alle {fmt(user?.game.stageXp ?? 5000)} Lern-XP</span>}</p>
+              <p className="pdlg-info">{fructusLine}{gameEnabled && <span className="muted small"> · neue Runden alle {fmt(user?.game.stageXp ?? 5000)} XP</span>}</p>
             </>
           )}
         </section>

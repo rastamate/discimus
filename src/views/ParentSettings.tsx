@@ -87,7 +87,7 @@ export function ParentSettings({ onChange }: { onChange?: () => void }) {
       <h2>Fructus</h2>
       {s && (
         <div className="card">
-          <strong>Spielrunden alle … Lern-XP</strong>
+          <strong>Spielrunden alle … XP</strong>
           <div className="chips" style={{ marginTop: "0.5rem" }}>
             {STAGES.map((v) => (
               <button key={v} type="button" className={"chip pick" + (s.gameStageXp === v ? " on" : "")} onClick={() => setStage(v)}>{v.toLocaleString("de-CH")}</button>

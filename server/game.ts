@@ -9,15 +9,18 @@ export const BONUS = "_bonus";
 
 const sum = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
 
-/** Reine Lern-XP: ohne Serien-Boni und ohne Frucht-XP. */
+/**
+ * XP für die Spielstufen: dieselbe Zahl wie oben in der Kopfleiste (Lernen + Serien-Boni), ohne Frucht-XP
+ * (sonst würde Spielen neue Runden erzeugen). Bis 01.01.2027 zählten die Serien-Boni nicht mit.
+ */
 export const learnXp = (userId: number) =>
-  sum(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject NOT IN (?, ?)`, userId, BONUS, GAME);
+  sum(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject != ?`, userId, GAME);
 export const fruitXp = (userId: number) => sum(`SELECT COALESCE(SUM(xp),0) AS n FROM activity WHERE user_id = ? AND subject = ?`, userId, GAME);
 
 /** Pro Profil ausschaltbar (Profil-Einstellungen). Standard: an. */
 export const gameEnabled = (userId: number) => getSetting(`game_off_${userId}`) !== "1";
 
-/** Lern-XP pro Stufe (Eltern-Bereich), Standard GAME_STAGE_XP. */
+/** XP pro Stufe (Eltern-Bereich), Standard GAME_STAGE_XP. */
 export const STAGE_MIN = 3000;
 export const STAGE_MAX = 20000;
 export const stageXp = () => {

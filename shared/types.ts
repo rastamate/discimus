@@ -83,14 +83,14 @@ export type Stats = {
   game: GameSummary;
 };
 
-/** Fructus (Belohnungsspiel): alle stageXp (Standard 5000) Lern-XP gibt es Spielrunden (1 Runde = 1 Level, bis 3 Versuche). */
+/** Fructus (Belohnungsspiel): alle stageXp (Standard 5000) XP gibt es Spielrunden (1 Runde = 1 Level, bis 3 Versuche). */
 export type GameSummary = {
   enabled: boolean; // pro Profil ausschaltbar (Profil-Einstellungen)
   preview: boolean; // Elternprofil im Vorschau-Modus: ohne Runden und ohne Frucht-XP, eigener Spielstand
   parent: boolean; // Elternprofil (kann zwischen Vorschau und Live wählen)
-  stage: number; // erreichte Stufen (Lern-XP ÷ stageXp)
-  learnXp: number; // ohne Serien-Boni und Frucht-XP
-  nextAt: number; // Lern-XP für die nächsten Runden
+  stage: number; // erreichte Stufen (XP ÷ stageXp)
+  learnXp: number; // XP wie oben angezeigt (Lernen + Serien-Boni), ohne Frucht-XP
+  nextAt: number; // XP für die nächsten Runden
   stageXp: number;
   roundsPerStage: number;
   rounds: number; // verfügbare Runden (ohne die laufende)

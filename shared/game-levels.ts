@@ -3,7 +3,7 @@
  * Gemeinsam für Server (Freischaltung, Sterne, XP) und Oberfläche.
  */
 
-/** Alle so viele Lern-XP (ohne Serien-Boni und Frucht-XP) gibt es neue Spielrunden. */
+/** Alle so viele XP (wie oben angezeigt: Lernen + Serien-Boni, ohne Frucht-XP) gibt es neue Spielrunden. */
 export const GAME_STAGE_XP = 5000;
 /** Runden pro erreichter Stufe; 1 Runde = 1 Level. */
 export const ROUNDS_PER_STAGE = 2;

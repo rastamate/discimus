@@ -97,7 +97,7 @@ export function Parent() {
             </div>
 
             <p className="muted small parent-fructus">
-              <b>Fructus:</b> {u.game.enabled ? `${gameLine(u.game.rounds + (u.game.activeLevel ? 1 : 0), u.game.levelsDone, u.game.fruitXp)} · nächste Runden bei ${u.game.nextAt.toLocaleString("de-CH")} Lern-XP` : "ausgeschaltet"}
+              <b>Fructus:</b> {u.game.enabled ? `${gameLine(u.game.rounds + (u.game.activeLevel ? 1 : 0), u.game.levelsDone, u.game.fruitXp)} · nächste Runden bei ${u.game.nextAt.toLocaleString("de-CH")} XP` : "ausgeschaltet"}
             </p>
 
             {u.subjects.length > 0 && (

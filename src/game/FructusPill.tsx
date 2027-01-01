@@ -40,7 +40,7 @@ export function FructusPill({ game }: { game: GameSummary }) {
           e.preventDefault();
           setOpen(true);
         }}
-        title={game.preview ? "Fructus-Vorschau (Elternprofil)" : play ? `Fructus: ${rounds} ${rounds === 1 ? "Runde" : "Runden"} bereit` : `Nächste Spielrunden bei ${fmt(game.nextAt)} Lern-XP`}
+        title={game.preview ? "Fructus-Vorschau (Elternprofil)" : play ? `Fructus: ${rounds} ${rounds === 1 ? "Runde" : "Runden"} bereit` : `Nächste Spielrunden bei ${fmt(game.nextAt)} XP`}
       >
         <span className="cherry-swing"><Fruit k={0} size={20} /></span>
         <b>{fmt(game.fruitXp)}</b>
@@ -96,11 +96,11 @@ export function FructusPreview({ game, onClose }: { game: GameSummary; onClose: 
         <div className="fructus-progress">
           <div className="bar goal-bar"><div style={{ width: `${pct}%` }} /></div>
           <p>
-            <b>{fmt(game.learnXp)}</b> / {fmt(game.nextAt)} Lern-XP · noch <b>{fmt(Math.max(0, game.nextAt - game.learnXp))}</b>
+            <b>{fmt(game.learnXp)}</b> / {fmt(game.nextAt)} XP · noch <b>{fmt(Math.max(0, game.nextAt - game.learnXp))}</b>
           </p>
         </div>
         <p className="muted small">
-          Alle {fmt(game.stageXp)} Lern-XP gibt es <b>{game.roundsPerStage} Spielrunden</b>. Eine Runde ist ein Level mit bis zu {ATTEMPTS_PER_ROUND} Versuchen. Serien-Boni zählen nicht.
+          Alle {fmt(game.stageXp)} XP gibt es <b>{game.roundsPerStage} Spielrunden</b>. Eine Runde ist ein Level mit bis zu {ATTEMPTS_PER_ROUND} Versuchen. Es zählen dieselben XP wie oben, Frucht-XP nicht.
         </p>
         <div className="row gap center">
           {played && <a className="btn" href="#/fructus" onClick={onClose}>Levelkarte</a>}
@@ -121,8 +121,8 @@ export function GameUnlock({ game, onDone, demo }: { game: GameSummary; onDone: 
   const first = game.first;
   const title = first ? "Fructus ist frei!" : "Neue Spielrunden!";
   const text = first
-    ? `Du hast ${fmt(Math.max(game.stageXp, game.stage * game.stageXp))} Lern-XP gesammelt. Als Belohnung wartet ein Früchte-Spiel.`
-    : `${fmt(game.stage * game.stageXp)} Lern-XP geschafft. Zeit für eine Spielpause!`;
+    ? `Du hast ${fmt(Math.max(game.stageXp, game.stage * game.stageXp))} XP gesammelt. Als Belohnung wartet ein Früchte-Spiel.`
+    : `${fmt(game.stage * game.stageXp)} XP geschafft. Zeit für eine Spielpause!`;
   const rounds = game.rounds + (game.activeLevel ? 1 : 0);
   return (
     <div className="cele-backdrop" role="dialog" aria-label={title}>

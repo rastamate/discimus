@@ -178,7 +178,7 @@ export function Progress() {
           <span className="cherry-swing"><Fruit k={0} size={44} /></span>
           {s.game.rounds === 0 && !s.game.activeLevel && s.game.levelsDone === 0 ? (
             <div className="fr-prog-body">
-              <p><b>{s.game.learnXp.toLocaleString("de-CH")}</b> / {s.game.nextAt.toLocaleString("de-CH")} Lern-XP bis zu {s.game.roundsPerStage} Spielrunden</p>
+              <p><b>{s.game.learnXp.toLocaleString("de-CH")}</b> / {s.game.nextAt.toLocaleString("de-CH")} XP bis zu {s.game.roundsPerStage} Spielrunden</p>
               <div className="bar goal-bar"><div style={{ width: `${Math.min(100, ((s.game.learnXp % s.game.stageXp) / s.game.stageXp) * 100)}%` }} /></div>
               <button className="btn small-btn" onClick={() => setPreview(true)}>Vorschau</button>
             </div>
@@ -187,7 +187,7 @@ export function Progress() {
               <p>
                 <b>{s.game.fruitXp}</b> Frucht-XP · {s.game.rounds + (s.game.activeLevel ? 1 : 0)} Runden · {s.game.levelsDone} Levels · {s.game.stars} Sterne
               </p>
-              <p className="muted small">Nächste {s.game.roundsPerStage} Runden bei {s.game.nextAt.toLocaleString("de-CH")} Lern-XP (noch {(s.game.nextAt - s.game.learnXp).toLocaleString("de-CH")}). Frucht-XP zählen nicht zum Total.</p>
+              <p className="muted small">Nächste {s.game.roundsPerStage} Runden bei {s.game.nextAt.toLocaleString("de-CH")} XP (noch {(s.game.nextAt - s.game.learnXp).toLocaleString("de-CH")}). Frucht-XP zählen nicht zum Total.</p>
               <a className="btn primary small-btn" href="#/fructus">Spielen</a>
             </div>
           )}

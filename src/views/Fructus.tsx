@@ -67,7 +67,7 @@ function Locked({ state }: { state: GameState }) {
   return (
     <>
       <h1 className="fr-title">Fructus</h1>
-      <p className="muted">Das Früchte-Spiel gibt es ab {fmt(state.stageXp)} Lern-XP: dann {state.roundsPerStage} Spielrunden, und alle weiteren {fmt(state.stageXp)} Lern-XP wieder.</p>
+      <p className="muted">Das Früchte-Spiel gibt es ab {fmt(state.stageXp)} XP: dann {state.roundsPerStage} Spielrunden, und alle weiteren {fmt(state.stageXp)} XP wieder.</p>
       <button className="btn primary" onClick={() => setOpen(true)}>Vorschau ansehen</button>
       {open && <FructusPreview game={state} onClose={() => setOpen(false)} />}
     </>
@@ -105,7 +105,7 @@ function LevelMap({ state }: { state: GameState }) {
       {state.preview ? (
         <div className="card fr-banner">
           <b>Vorschau (Elternprofil)</b>
-          <span>Alle Levels der ersten Welten sind offen, es braucht keine Runden und es gibt keine Frucht-XP. Die Kinder spielen mit Runden: {state.roundsPerStage} pro {fmt(state.stageXp)} Lern-XP. Live wie ein Kind spielen: Eltern-Bereich → dein Profil → Fructus.</span>
+          <span>Alle Levels der ersten Welten sind offen, es braucht keine Runden und es gibt keine Frucht-XP. Die Kinder spielen mit Runden: {state.roundsPerStage} pro {fmt(state.stageXp)} XP. Live wie ein Kind spielen: Eltern-Bereich → dein Profil → Fructus.</span>
           <button className="btn small-btn" style={{ alignSelf: "flex-start", marginTop: "0.4rem" }} onClick={() => setDemo(true)}><Ic name="sparkles" size={15} /> Freischalt-Popup ansehen</button>
           {demo && <GameUnlock game={{ ...state, stage: Math.max(1, state.stage), rounds: state.roundsPerStage, activeLevel: null, first: true, unseen: 1 }} onDone={() => setDemo(false)} demo />}
         </div>
@@ -117,10 +117,10 @@ function LevelMap({ state }: { state: GameState }) {
       ) : state.rounds === 0 ? (
         <div className="card fr-banner off">
           <b>Keine Spielrunden mehr</b>
-          <span>Die nächsten {state.roundsPerStage} Runden gibt es bei {fmt(state.nextAt)} Lern-XP (noch {fmt(left)}).</span>
+          <span>Die nächsten {state.roundsPerStage} Runden gibt es bei {fmt(state.nextAt)} XP (noch {fmt(left)}).</span>
         </div>
       ) : (
-        <p className="muted small">Jedes Level kostet eine Runde (bis zu {ATTEMPTS_PER_ROUND} Versuche). Nächste Runden bei {fmt(state.nextAt)} Lern-XP.</p>
+        <p className="muted small">Jedes Level kostet eine Runde (bis zu {ATTEMPTS_PER_ROUND} Versuche). Nächste Runden bei {fmt(state.nextAt)} XP.</p>
       )}
       {state.worlds.map((w) => {
         const open = w.levels.some((l) => l.reached);
